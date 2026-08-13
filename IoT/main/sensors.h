@@ -2,9 +2,9 @@
 #define SENSORS_H
 #include <Arduino.h>
 
-#define DHTPIN 2
+#define DHTPIN 4
 #define DHTTYPE DHT11
-#define MUESTREO_US 2000000UL
+#define MUESTREO_MS 2000UL
 
 #define TEMP_MIN 37.0
 #define TEMP_MAX 38.0
@@ -17,14 +17,10 @@ struct LecturaSensor{
     bool valida;
 };
 
-extern volatile bool g_banderaMuestreo;
-
 void sensors_init();
 
 bool sensors_debeLeer();
 
 LecturaSensor sensors_leer();
-
-void sensors_isrMuestreo();
 
 #endif

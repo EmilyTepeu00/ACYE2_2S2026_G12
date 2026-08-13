@@ -5,10 +5,12 @@
 #include <Servo.h>
 #include <avr/io.h>
 #include <avr/interrupt.h>
+#include "sensors.h"
 
-#define RELAY_HEAT_PIN     7
+#define RELAY_LUZ_PIN      7
 #define RELAY_FAN_PIN      8
-#define SERVO_PIN          9
+#define SERVO_PIN_IZQ      9
+#define SERVO_PIN_DER      10
 #define BUZZER_PIN         6
 #define BUTTON_PIN         2
 
@@ -16,9 +18,6 @@
 
 #define NUM_EGG_SLOTS      6
 extern const uint8_t limitSwitchPins[NUM_EGG_SLOTS];
-
-extern const float TEMP_MIN;
-extern const float TEMP_MAX;
 
 extern const float TEMP_CRIT_MIN;
 extern const float TEMP_CRIT_MAX;
@@ -36,7 +35,7 @@ void actuadoresInit();
 void actuadoresLoop();
 void actuadoresTick(float temperaturaActual, float humedadActual);
 
-void controlarCalefaccionVentilacion(float temperatura);
+void controlarLuzVentilador(float temperatura);
 void controlarAlarma(float temperatura, float humedad);
 void rotarServomotorSiToca();
 int  contarEspaciosDisponibles();
