@@ -42,7 +42,7 @@ void loop() {
 
     if (tiempoActual - ultimoRefreshLCD >= INTERVALO_LCD) {
         ultimoRefreshLCD = tiempoActual;
-        lcd_mostrar(lecturaActual.temperatura, lecturaActual.humedad, systemOn, estado.alarmaCritica, espaciosLibres);
+        lcd_mostrar(lecturaActual.temperatura, lecturaActual.humedad, systemOn, alarmaEstaActiva(), espaciosLibres);
     }
 
     if (tiempoActual - ultimoEnvioSerial >= INTERVALO_SERIAL) {
@@ -57,7 +57,7 @@ void loop() {
         Serial.print(systemOn ? 1 : 0);
         Serial.print(", ");
         Serial.print("Alarma: ");
-        Serial.print(estado.alarmaCritica ? 1 : 0);
+        Serial.print(alarmaEstaActiva() ? 1 : 0);
         Serial.print(", ");
         Serial.print("Espacios Libres: ");
         Serial.println(espaciosLibres);

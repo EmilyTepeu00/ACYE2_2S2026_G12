@@ -2,10 +2,10 @@
 
 const uint8_t limitSwitchPins[NUM_EGG_SLOTS] = {50, 51, 52, 53, 11, 12};
 
-const float TEMP_CRIT_MIN = 35.5;
-const float TEMP_CRIT_MAX = 39.5;
-const float HUM_CRIT_MIN  = 45.0;
-const float HUM_CRIT_MAX  = 70.0;
+const float TEMP_CRIT_MIN = 20.0;
+const float TEMP_CRIT_MAX = 42.0;
+const float HUM_CRIT_MIN  = 20.0;
+const float HUM_CRIT_MAX  = 85.0;
 
 const int SERVO_CENTER_ANGLE    = 90;
 const int SERVO_ROTATION_OFFSET = 45;
@@ -13,6 +13,7 @@ const unsigned long ROTATION_INTERVAL_MS = 120000UL;
 
 volatile bool systemOn  = true;
 volatile bool tickReady = false;
+volatile uint32_t segundosSistema = 0;
 
 static Servo servoIzquierdo;
 static Servo servoDerecho;
@@ -168,6 +169,18 @@ int contarEspaciosDisponibles() {
   return espaciosDisponiblesCache;
 }
 
+bool alarmaEstaActiva() {
+  return alarmaActiva;
+}
+
+uint32_t obtenerSegundosSistema() {
+  uint32_t valor;
+  noInterrupts();
+  valor = segundosSistema;
+  interrupts();
+  return valor;
+}
+
 void apagarTodosLosActuadores() {
   escribirRele(RELAY_LUZ_PIN, false);
   escribirRele(RELAY_FAN_PIN, false);
@@ -201,6 +214,7 @@ ISR(TIMER2_COMPA_vect) {
   if (contador >= 125) {
     contador = 0;
     tickReady = true;
+    segundosSistema++;
   }
 }
 

@@ -30,6 +30,7 @@ extern const unsigned long ROTATION_INTERVAL_MS;
 
 extern volatile bool systemOn;
 extern volatile bool tickReady;
+extern volatile uint32_t segundosSistema;
 
 void actuadoresInit();
 void actuadoresLoop();
@@ -40,5 +41,7 @@ void controlarAlarma(float temperatura, float humedad);
 void rotarServomotorSiToca();
 int  contarEspaciosDisponibles();
 void apagarTodosLosActuadores();
+bool alarmaEstaActiva();
+uint32_t obtenerSegundosSistema();
 
 #endif
