@@ -1,0 +1,15 @@
+# Entorno
+.env
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Reportes generados
+app/generated_reports/*.pdf
+!app/generated_reports/.gitkeep
+
+# Sistema operativo / editor
+.DS_Store
+.vscode/
+.idea/
