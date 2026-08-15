@@ -150,7 +150,11 @@ class SerialReader:
         with self._lock:
             self._ultima_lectura = lectura_dict
 
-        db.guardar_lectura(lectura_dict)
+        # Se pasa una copia porque pymongo muta el dict recibido para
+        # inyectarle el ObjectId generado (`_id`); si no se copia, ese
+        # ObjectId termina en self._ultima_lectura y rompe la serialización
+        # JSON de /actual, /estado y /stream en cuanto llega la primera lectura.
+        db.guardar_lectura(dict(lectura_dict))
 
         if lectura.alarma and not self._alarma_previa:
             db.registrar_alarma(
