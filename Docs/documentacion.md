@@ -306,14 +306,14 @@ El backend interpreta esta línea mediante una expresión regular y la transform
 ![Captura 16](Images/Dashboard.png)
 
 ### 10.2. Generación de Reportes
-![Captura 16](Images/ReporteGenerado.png)
+![Captura 17](Images/ReporteGenerado.png)
 
 ---
 
 ## 11. Historial de Commits en GitHub
 
 > Captura de pantalla del listado/grafo de commits del repositorio en GitHub.
-
+![Captura 17](Images/Commits.png)
 
 ---
 
