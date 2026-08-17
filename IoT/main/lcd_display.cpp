@@ -6,11 +6,11 @@
 static LiquidCrystal_I2C lcd(0x27, 16, 2);
 
 static const uint8_t NUM_PANTALLAS = 3;
-static const uint32_t INTERVALO_ROTACION_SEG = 3;
+static const uint32_t INTERVALO_ROTACION_MS = 3000;
 
 static uint8_t  pantallaActual   = 0;
 static uint8_t  pantallaAnterior = 255;
-static uint32_t ultimoSegundoRotacion = 0;
+static uint32_t ultimaRotacionMs = 0;
 static bool     estabaEncendido = true;
 
 void lcd_init(){
@@ -69,9 +69,9 @@ void lcd_mostrar(float temp, float hum, bool sistemaEncendido, bool alarma, int 
         return;
     }
 
-    uint32_t segundos = obtenerSegundosSistema();
-    if (segundos - ultimoSegundoRotacion >= INTERVALO_ROTACION_SEG) {
-        ultimoSegundoRotacion = segundos;
+    uint32_t ahora = millis();
+    if (ahora - ultimaRotacionMs >= INTERVALO_ROTACION_MS) {
+        ultimaRotacionMs = ahora;
         pantallaActual = (pantallaActual + 1) % NUM_PANTALLAS;
     }
 

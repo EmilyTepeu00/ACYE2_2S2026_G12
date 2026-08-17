@@ -19,8 +19,6 @@ struct LecturaSensor{
 
 void sensors_init();
 
-bool sensors_debeLeer();
-
 LecturaSensor sensors_leer();
 
 #endif

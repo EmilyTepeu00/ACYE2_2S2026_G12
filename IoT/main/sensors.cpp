@@ -3,19 +3,8 @@
 
 static DHT dht(DHTPIN, DHTTYPE);
 
-static unsigned long ultimaLecturaMs = 0;
-
 void sensors_init(){
     dht.begin();
-}
-
-bool sensors_debeLeer(){
-    unsigned long ahora = millis();
-    if (ahora - ultimaLecturaMs >= MUESTREO_MS) {
-        ultimaLecturaMs = ahora;
-        return true;
-    }
-    return false;
 }
 
 LecturaSensor sensors_leer() {

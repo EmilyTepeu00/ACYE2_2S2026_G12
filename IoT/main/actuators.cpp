@@ -11,28 +11,20 @@ const int SERVO_CENTER_ANGLE    = 90;
 const int SERVO_ROTATION_OFFSET = 45;
 const unsigned long ROTATION_INTERVAL_MS = 120000UL;
 
-volatile bool systemOn  = true;
-volatile bool tickReady = false;
-volatile uint32_t segundosSistema = 0;
-
-static Servo servoIzquierdo;
-static Servo servoDerecho;
+static Servo servoBandeja;
 static bool  posicionDerecha = true;
 static bool  alarmaActiva    = false;
 
-static unsigned long msDesdeUltimaRotacion = 0;
-
-static const unsigned long SERVO_PASO_INTERVALO_MS = 15;
 static int anguloActualServo;
 static int anguloObjetivoServo;
-static unsigned long ultimoPasoServoMs = 0;
 
-static const unsigned long DEBOUNCE_MS = 200;
-static volatile unsigned long ultimoCambioBoton = 0;
+static const unsigned long DEBOUNCE_BOTON_MS = 200;
 
-static volatile int espaciosDisponiblesCache = 0;
 static const unsigned long DEBOUNCE_FIN_CARRERA_MS = 50;
-static volatile unsigned long ultimoCambioFinCarrera = 0;
+static uint8_t  estadoEstableFinCarrera[NUM_EGG_SLOTS];
+static uint8_t  estadoCandidatoFinCarrera[NUM_EGG_SLOTS];
+static unsigned long ultimoCambioCandidatoFinCarrera[NUM_EGG_SLOTS];
+static int      espaciosDisponibles = 0;
 
 static void escribirRele(uint8_t pin, bool activar) {
   if (RELAY_ACTIVE_LOW) {
@@ -42,14 +34,14 @@ static void escribirRele(uint8_t pin, bool activar) {
   }
 }
 
-static void actualizarEspaciosDisponibles() {
+static void recontarEspaciosDisponibles() {
   int disponibles = 0;
   for (uint8_t i = 0; i < NUM_EGG_SLOTS; i++) {
-    if (digitalRead(limitSwitchPins[i]) == HIGH) {
+    if (estadoEstableFinCarrera[i] == HIGH) {
       disponibles++;
     }
   }
-  espaciosDisponiblesCache = disponibles;
+  espaciosDisponibles = disponibles;
 }
 
 void actuadoresInit() {
@@ -58,42 +50,24 @@ void actuadoresInit() {
   pinMode(BUZZER_PIN, OUTPUT);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
 
+  unsigned long ahora = millis();
   for (uint8_t i = 0; i < NUM_EGG_SLOTS; i++) {
     pinMode(limitSwitchPins[i], INPUT_PULLUP);
+    uint8_t lectura = digitalRead(limitSwitchPins[i]);
+    estadoEstableFinCarrera[i]         = lectura;
+    estadoCandidatoFinCarrera[i]       = lectura;
+    ultimoCambioCandidatoFinCarrera[i] = ahora;
   }
-  actualizarEspaciosDisponibles();
+  recontarEspaciosDisponibles();
 
   escribirRele(RELAY_LUZ_PIN, false);
   escribirRele(RELAY_FAN_PIN, false);
   digitalWrite(BUZZER_PIN, LOW);
 
-  servoIzquierdo.attach(SERVO_PIN_IZQ);
-  servoDerecho.attach(SERVO_PIN_DER);
-  servoIzquierdo.write(SERVO_CENTER_ANGLE);
-  servoDerecho.write(SERVO_CENTER_ANGLE);
+  servoBandeja.attach(SERVO_PIN);
+  servoBandeja.write(SERVO_CENTER_ANGLE);
   anguloActualServo   = SERVO_CENTER_ANGLE;
   anguloObjetivoServo = SERVO_CENTER_ANGLE;
-  ultimoPasoServoMs   = millis();
-
-  noInterrupts();
-
-  EICRB |= (1 << ISC41);
-  EICRB &= ~(1 << ISC40);
-  EIMSK |= (1 << INT4);
-
-  TCCR2A = 0;
-  TCCR2B = 0;
-  TCNT2  = 0;
-  TCCR2A |= (1 << WGM21);
-  TCCR2B |= (1 << CS22) | (1 << CS21) | (1 << CS20);
-  OCR2A = 124;
-  TIMSK2 |= (1 << OCIE2A);
-
-  PCICR  |= (1 << PCIE0);
-  PCMSK0 |= (1 << PCINT0) | (1 << PCINT1) | (1 << PCINT2) | (1 << PCINT3) |
-            (1 << PCINT5) | (1 << PCINT6);
-
-  interrupts();
 }
 
 void controlarLuzVentilador(float temperatura) {
@@ -123,62 +97,8 @@ void controlarAlarma(float temperatura, float humedad) {
   }
 }
 
-void actuadoresLoop() {
-  if (anguloActualServo == anguloObjetivoServo) {
-    return;
-  }
-
-  unsigned long ahora = millis();
-  if (ahora - ultimoPasoServoMs < SERVO_PASO_INTERVALO_MS) {
-    return;
-  }
-
-  ultimoPasoServoMs = ahora;
-
-  if (anguloActualServo < anguloObjetivoServo) {
-    anguloActualServo++;
-  } else {
-    anguloActualServo--;
-  }
-
-  servoIzquierdo.write(anguloActualServo);
-  servoDerecho.write(anguloActualServo);
-}
-
-void rotarServomotorSiToca() {
-  if (!tickReady) {
-    return;
-  }
-  tickReady = false;
-
-  msDesdeUltimaRotacion += 1000;
-
-  if (msDesdeUltimaRotacion >= ROTATION_INTERVAL_MS) {
-    msDesdeUltimaRotacion = 0;
-
-    if (posicionDerecha) {
-      anguloObjetivoServo = SERVO_CENTER_ANGLE - SERVO_ROTATION_OFFSET;
-    } else {
-      anguloObjetivoServo = SERVO_CENTER_ANGLE + SERVO_ROTATION_OFFSET;
-    }
-    posicionDerecha = !posicionDerecha;
-  }
-}
-
-int contarEspaciosDisponibles() {
-  return espaciosDisponiblesCache;
-}
-
 bool alarmaEstaActiva() {
   return alarmaActiva;
-}
-
-uint32_t obtenerSegundosSistema() {
-  uint32_t valor;
-  noInterrupts();
-  valor = segundosSistema;
-  interrupts();
-  return valor;
 }
 
 void apagarTodosLosActuadores() {
@@ -189,39 +109,69 @@ void apagarTodosLosActuadores() {
   anguloObjetivoServo = SERVO_CENTER_ANGLE;
 }
 
-void actuadoresTick(float temperaturaActual, float humedadActual) {
-  if (!systemOn) {
-    apagarTodosLosActuadores();
+void servoAlternarPosicion() {
+  if (posicionDerecha) {
+    anguloObjetivoServo = SERVO_CENTER_ANGLE - SERVO_ROTATION_OFFSET;
+  } else {
+    anguloObjetivoServo = SERVO_CENTER_ANGLE + SERVO_ROTATION_OFFSET;
+  }
+  posicionDerecha = !posicionDerecha;
+}
+
+void servoCentrar() {
+  anguloObjetivoServo = SERVO_CENTER_ANGLE;
+}
+
+void servoPasoSuave() {
+  if (anguloActualServo == anguloObjetivoServo) {
     return;
   }
 
-  controlarLuzVentilador(temperaturaActual);
-  controlarAlarma(temperaturaActual, humedadActual);
-  rotarServomotorSiToca();
+  if (anguloActualServo < anguloObjetivoServo) {
+    anguloActualServo++;
+  } else {
+    anguloActualServo--;
+  }
+
+  servoBandeja.write(anguloActualServo);
 }
 
-ISR(INT4_vect) {
+int procesarFinesDeCarrera() {
+  bool huboCambio = false;
   unsigned long ahora = millis();
-  if (ahora - ultimoCambioBoton > DEBOUNCE_MS) {
-    systemOn = !systemOn;
-    ultimoCambioBoton = ahora;
+
+  for (uint8_t i = 0; i < NUM_EGG_SLOTS; i++) {
+    uint8_t lectura = digitalRead(limitSwitchPins[i]);
+
+    if (lectura != estadoCandidatoFinCarrera[i]) {
+      estadoCandidatoFinCarrera[i]       = lectura;
+      ultimoCambioCandidatoFinCarrera[i] = ahora;
+    } else if (lectura != estadoEstableFinCarrera[i] &&
+               (ahora - ultimoCambioCandidatoFinCarrera[i]) >= DEBOUNCE_FIN_CARRERA_MS) {
+      estadoEstableFinCarrera[i] = lectura;
+      huboCambio = true;
+    }
   }
+
+  if (huboCambio) {
+    recontarEspaciosDisponibles();
+  }
+
+  return espaciosDisponibles;
 }
 
-ISR(TIMER2_COMPA_vect) {
-  static uint8_t contador = 0;
-  contador++;
-  if (contador >= 125) {
-    contador = 0;
-    tickReady = true;
-    segundosSistema++;
-  }
-}
+bool botonPresionado() {
+  static int ultimoNivel = HIGH;
+  static unsigned long ultimoCambioMs = 0;
 
-ISR(PCINT0_vect) {
+  int nivel = digitalRead(BUTTON_PIN);
   unsigned long ahora = millis();
-  if (ahora - ultimoCambioFinCarrera > DEBOUNCE_FIN_CARRERA_MS) {
-    actualizarEspaciosDisponibles();
-    ultimoCambioFinCarrera = ahora;
+
+  if (nivel != ultimoNivel && (ahora - ultimoCambioMs) > DEBOUNCE_BOTON_MS) {
+    ultimoNivel    = nivel;
+    ultimoCambioMs = ahora;
+    return (nivel == LOW);   
   }
+
+  return false;
 }
