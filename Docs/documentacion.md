@@ -1,7 +1,7 @@
 # SmartEgg — Incubadora Inteligente IoT
 ## Práctica 1
 
-## Integrantes Grupo #9:
+## Integrantes Grupo #12:
 
 | Nombre | Carné |
 | :--- | :--- |
