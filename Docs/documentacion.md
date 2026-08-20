@@ -24,7 +24,7 @@ El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 
 - Lee temperatura y humedad mediante un sensor **DHT11**.
 - Activa una fuente de calor cuando la temperatura cae por debajo del rango óptimo (37 °C) y un ventilador cuando la supera (38 °C).
-- Rota automáticamente dos servomotores cada 2 minutos (±45° respecto al centro) para simular el volteo periódico de los huevo evitando que el embrión se adhiera a la cáscara.
+- Rota automáticamente un servomotor cada 2 minutos (±45° respecto al centro) para simular el volteo periódico de los huevo evitando que el embrión se adhiera a la cáscara.
 - Detecta, mediante finales de carrera, cuántos espacios de la bandeja están disponibles para colocar más huevos.
 - Emite una alarma sonora con un buzzer ante condiciones críticas de temperatura o humedad.
 - Muestra el estado del sistema en tiempo real en una pantalla LCD 16x2 y permite encender/apagar el sistema físicamente mediante un botón.
@@ -41,9 +41,9 @@ El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 
 | Componente | Tecnología |
 | :--- | :--- |
-| Microcontrolador | Arduino Mega (con soporte de interrupciones por pin change, externas y de timer) |
+| Microcontrolador | Arduino Mega 2560 (ejecuta FreeRTOS para gestionar las tareas concurrentes) |
 | Firmware | C++ sobre Arduino IDE |
-| Librerías de firmware | `DHT.h` (Adafruit DHT Sensor Library), `Servo.h`, `Wire.h`, `LiquidCrystal_I2C.h` |
+| Librerías de firmware | `Arduino_FreeRTOS.h`, `task.h`, `semphr.h`, `DHT.h` (Adafruit DHT Sensor Library), `Servo.h`, `Wire.h`, `LiquidCrystal_I2C.h` |
 | Backend | Python 3, Flask 3, Flask-CORS |
 | Comunicación con el nodo físico | PySerial (lectura de puerto serial en un hilo dedicado) |
 | Base de datos | MongoDB (vía PyMongo) |
@@ -100,7 +100,7 @@ Pantalla desde la cual se genera y descarga el reporte PDF del día.
 
 ---
 
-## 6. Diagramado de Conexiones
+## 6. Diagrama de Conexiones
 
 > Esquema electrónico del circuito diseñado en Wokwi, mostrando la conexión de cada componente al microcontrolador.
 ![Captura 13](Images/DiagramaDeConexiones.png)
@@ -115,15 +115,14 @@ Pantalla desde la cual se genera y descarga el reporte PDF del día.
 | Relé — Calefacción/Luz | IN | Pin digital 7 | Digital (Output, activo en bajo) |
 | Relé — Ventilador | IN | Pin digital 8 | Digital (Output, activo en bajo) |
 | Buzzer (alarma) | + | Pin digital 6 | Digital (Output) |
-| Botón encendido/apagado | Señal | Pin digital 2 (INT4) | Digital (Input, interrupción externa) |
-| Servomotor izquierdo | Señal (PWM) | Pin digital 9 | PWM (Output) |
-| Servomotor derecho | Señal (PWM) | Pin digital 10 | PWM (Output) |
-| Final de carrera — Espacio 1 | Señal | Pin digital 50 | Digital (Input, Pin Change Interrupt) |
-| Final de carrera — Espacio 2 | Señal | Pin digital 51 | Digital (Input, Pin Change Interrupt) |
-| Final de carrera — Espacio 3 | Señal | Pin digital 52 | Digital (Input, Pin Change Interrupt) |
-| Final de carrera — Espacio 4 | Señal | Pin digital 53 | Digital (Input, Pin Change Interrupt) |
-| Final de carrera — Espacio 5 | Señal | Pin digital 11 | Digital (Input, Pin Change Interrupt) |
-| Final de carrera — Espacio 6 | Señal | Pin digital 12 | Digital (Input, Pin Change Interrupt) |
+| Botón encendido/apagado | Señal | Pin digital 2 | Digital (Input) |
+| Servomotor (rotación de bandeja) | Señal (PWM) | Pin digital 9 | PWM (Output) |
+| Final de carrera — Espacio 1 | Señal | Pin digital 50 | Digital (Input) |
+| Final de carrera — Espacio 2 | Señal | Pin digital 51 | Digital (Input) |
+| Final de carrera — Espacio 3 | Señal | Pin digital 52 | Digital (Input) |
+| Final de carrera — Espacio 4 | Señal | Pin digital 53 | Digital (Input) |
+| Final de carrera — Espacio 5 | Señal | Pin digital 11 | Digital (Input) |
+| Final de carrera — Espacio 6 | Señal | Pin digital 12 | Digital (Input) |
 | Pantalla LCD 16x2 (módulo I2C) | SDA / SCL | Bus I2C (dirección `0x27`) | I2C (Output) |
 
 ---
@@ -144,65 +143,59 @@ Pantalla desde la cual se genera y descarga el reporte PDF del día.
 
 ---
 
-## 8. Multitarea con Interrupciones
+## 8. Multitarea con FreeRTOS
 
 ### Explicación de la Implementación
 
-Para esta práctica se optó por **interrupciones por hardware** en lugar de FreeRTOS ya que el volumen de tareas concurrentes del nodo físico (lectura de sensores, control de actuadores, detección de eventos y temporización) se resuelve de forma eficiente sin necesidad de un sistema operativo de tiempo real, aprovechando los periféricos del microcontrolador de manera directa. 
-Se implementaron **tres tipos de interrupciones**:
+Para esta práctica se optó por **FreeRTOS** (`Arduino_FreeRTOS.h`), el firmware crea **6 tareas** en `setup()` mediante `xTaskCreate()`, cada una con su propio periodo fijo (controlado con `vTaskDelayUntil()`, que evita el desfase acumulado tipico de usar `delay()`) y su propia prioridad, de forma que las tareas más sensibles al tiempo (entradas digitales y servomotor) se ejecutan con mayor frecuencia y prioridad que las tareas de reporte (LCD, serial).
 
-1. **Interrupción externa `INT4`, pin 2 — botón de encendido/apagado:** se dispara en flanco de bajada cuando se presiona el botón físico. Alterna la bandera global `systemOn`, que determina si los actuadores pueden operar o deben apagarse por completo. Incluye antirrebote (debounce) por software de 200 ms.
+Ya que varias tareas necesitan leer y escribir el mismo estado del sistema (temperatura, humedad, si está encendido, si hay alarma, espacios libres), se centralizó ese estado en un módulo aparte (`estado_compartido.h/cpp`) protegido por un **mutex** (`xSemaphoreCreateMutex`). Cada acceso de lectura o escritura toma el mutex (`xSemaphoreTake`) antes de tocar la estructura y lo libera (`xSemaphoreGive`) justo después, evitando condiciones de carrera entre tareas que corren de forma concurrente.
 
-2. **Interrupción de Timer `TIMER2_COMPA_vect`:** el Timer2 se configura en modo CTC con un preescalador de 1024 y `OCR2A = 124`, generando una interrupción periódica que al estar acumulada en un contador de software produce un "tick" exacto de **1 segundo**. Este tick se usa para: medir el intervalo de rotación del servomotor cada 2 minutos y controlar la rotación automática de las pantallas del LCD cada 3 segundos, sin bloquear el `loop()` principal con `delay()`.
+![Captura 15](Images/AutomatizacionFreeRTOS.png)
 
-3. **Interrupción por cambio de pin `PCINT0_vect`:** está habilitada sobre el grupo de pines conectados a los 6 finales de carrera de la bandeja de huevos, cada vez que un final de carrera cambia de estado se actualiza inmediatamente el conteo de espacios disponibles (con antirrebote de 50 ms), en lugar de tener que sondear los 6 pines en cada iteración del `loop()`.
+### Tareas Implementadas
 
-De esta forma es que el `loop()` principal queda libre para encargarse del muestreo del sensor DHT11 cada 2 segundos, mediante temporización no bloqueante con `millis()`, la evaluación de los umbrales de control, la actualización de la pantalla LCD y el envío de los datos van por el puerto serial, mientras que los eventos más sensibles al tiempo (botón, temporizador de 1 s y finales de carrera) se atienden de inmediato vía interrupciones.
-
-![Captura 15](Images/AutomatizacionInterrupciones.png)
-
-### Estructura de Interrupciones Implementadas
-
-| Interrupción | Tipo | Disparo / Frecuencia | Descripción |
+| Tarea | Prioridad | Periodo | Descripción |
 | :--- | :--- | :--- | :--- |
-| `ISR(INT4_vect)` | Externa (flanco de bajada) | Al presionar el botón (pin 2) | Alterna el estado general del sistema (encendido/apagado) con antirrebote de 200 ms |
-| `ISR(TIMER2_COMPA_vect)` | Timer (CTC, prescaler 1024) | Cada ~8 ms (acumulado a 1 s) | Genera el tick de 1 segundo usado para la rotación del servomotor y de las pantallas del LCD |
-| `ISR(PCINT0_vect)` | Cambio de pin (Pin Change) | Al cambiar cualquiera de los 6 finales de carrera | Recalcula el número de espacios disponibles en la bandeja, con antirrebote de 50 ms |
+| `TareaEntradas` | `tskIDLE_PRIORITY + 3` (alta) | 20 ms | Sondea el botón de encendido/apagado y los 6 finales de carrera; actualiza el estado compartido |
+| `TareaServo` | `tskIDLE_PRIORITY + 2` | 15 ms | Avanza el servomotor 1° hacia su ángulo objetivo (movimiento suave) y evalúa si toca alternar de posición (cada 2 minutos) |
+| `TareaControl` | `tskIDLE_PRIORITY + 2` | 250 ms | Evalúa los umbrales de temperatura/humedad y controla los relés (calefacción/ventilador) y la alarma, apaga todo si el sistema está en OFF |
+| `TareaSensores` | `tskIDLE_PRIORITY + 1` | 2000 ms | Lee el sensor DHT11 y actualiza el estado compartido |
+| `TareaLCD` | `tskIDLE_PRIORITY + 1` | 500 ms | Refresca la pantalla LCD con el estado actual del sistema |
+| `TareaSerial` | `tskIDLE_PRIORITY + 1` | 1000 ms | Envía por el puerto serial la línea con temperatura, humedad, estado, alarma y espacios libres |
 
 ### Snippet de Código
 
 ```cpp
-// Configuración de interrupciones (actuators.cpp)
-noInterrupts();
+// Creación de tareas (main.ino)
+crearTarea(TareaEntradas, "Entradas", STACK_ENTRADAS, PRIO_ENTRADAS);
+crearTarea(TareaSensores, "Sensores", STACK_SENSORES, PRIO_SENSORES);
+crearTarea(TareaControl,  "Control",  STACK_CONTROL,  PRIO_CONTROL);
+crearTarea(TareaServo,    "Servo",    STACK_SERVO,    PRIO_SERVO);
+crearTarea(TareaLCD,      "LCD",      STACK_LCD,      PRIO_LCD);
+crearTarea(TareaSerial,   "Serial",   STACK_SERIAL,   PRIO_SERIAL);
 
-// Interrupción externa INT4 (pin 2) para el botón de encendido/apagado
-EICRB |= (1 << ISC41);
-EICRB &= ~(1 << ISC40);
-EIMSK |= (1 << INT4);
+vTaskStartScheduler();
 
-// Timer2 en modo CTC para generar un tick de 1 segundo
-TCCR2A = 0;
-TCCR2B = 0;
-TCNT2  = 0;
-TCCR2A |= (1 << WGM21);
-TCCR2B |= (1 << CS22) | (1 << CS21) | (1 << CS20);
-OCR2A = 124;
-TIMSK2 |= (1 << OCIE2A);
+// Ejemplo de tarea periódica no bloqueante
+static void TareaSensores(void *pvParameters) {
+    TickType_t ultimaEjecucion = xTaskGetTickCount();
+    for (;;) {
+        LecturaSensor lectura = sensors_leer();
+        if (lectura.valida) {
+            estadoSetLectura(lectura);
+        }
+        vTaskDelayUntil(&ultimaEjecucion, PERIODO_SENSORES);
+    }
+}
 
-// Interrupción por cambio de pin para los finales de carrera
-PCICR  |= (1 << PCIE0);
-PCMSK0 |= (1 << PCINT0) | (1 << PCINT1) | (1 << PCINT2) | (1 << PCINT3) |
-          (1 << PCINT5) | (1 << PCINT6);
-
-interrupts();
-
-// Rutina de servicio del botón de encendido/apagado
-ISR(INT4_vect) {
-  unsigned long ahora = millis();
-  if (ahora - ultimoCambioBoton > DEBOUNCE_MS) {
-    systemOn = !systemOn;
-    ultimoCambioBoton = ahora;
-  }
+// Acceso protegido por mutex (estado_compartido.cpp)
+void estadoSetLectura(const LecturaSensor &lectura) {
+    xSemaphoreTake(estadoMutex, portMAX_DELAY);
+    estado.temperatura   = lectura.temperatura;
+    estado.humedad       = lectura.humedad;
+    estado.lecturaValida = lectura.valida;
+    xSemaphoreGive(estadoMutex);
 }
 ```
 
