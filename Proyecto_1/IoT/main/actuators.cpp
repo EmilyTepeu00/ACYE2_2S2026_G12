@@ -1,6 +1,6 @@
 #include "actuators.h"
 
-const uint8_t limitSwitchPins[NUM_EGG_SLOTS] = {50, 51, 52, 53, 11, 12};
+const uint8_t limitSwitchPins[NUM_EGG_SLOTS] = {44, 45, 46, 47, 11, 12};
 
 const float TEMP_CRIT_MIN = 20.0;
 const float TEMP_CRIT_MAX = 42.0;
