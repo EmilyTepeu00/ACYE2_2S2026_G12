@@ -1,5 +1,5 @@
-from app import create_app
-from app.config import config
+from src import create_app
+from src.config import config
 
 app = create_app()
 
