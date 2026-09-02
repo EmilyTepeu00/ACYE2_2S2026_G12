@@ -223,9 +223,11 @@ static void TareaSerial(void *pvParameters) {
         }
         Serial.println(F("}"));
 
+        // Se drena la cola completa: si se acumularon varios eventos mientras
+        // la tarea dormia, todos salen en este mismo ciclo y no se retrasan.
         EventoPuertaPendiente evento;
-        if (estadoConsumirEventoPuerta(evento)) {
-            if (strcmp(evento.tipo, "puerta") == 0) {
+        while (estadoConsumirEventoPuerta(evento)) {
+            if (evento.tipo == EVENTO_PUERTA_ACCESO) {
                 Serial.print(F("{\"evento\":\"puerta\",\"accion\":\""));
                 Serial.print(evento.accion);
                 Serial.print(F("\",\"id_operador\":\""));
@@ -238,7 +240,7 @@ static void TareaSerial(void *pvParameters) {
                     Serial.print(evento.huevosDelta);
                 }
                 Serial.println(F("}"));
-            } else if (strcmp(evento.tipo, "tarjeta_no_registrada") == 0) {
+            } else if (evento.tipo == EVENTO_PUERTA_TARJETA_NO_REGISTRADA) {
                 Serial.print(F("{\"evento\":\"tarjeta_no_registrada\",\"uid\":\""));
                 Serial.print(evento.uidHex);
                 Serial.println(F("\"}"));

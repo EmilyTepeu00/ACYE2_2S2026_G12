@@ -6,7 +6,11 @@
 
 static EstadoSistema estado = {37.5, 55.0, true, true, false, 0, false, ""};
 
-static EventoPuertaPendiente eventoPendiente = {false, "", "", "", "", 0, ""};
+// Cola circular de eventos de puerta (FIFO).
+static EventoPuertaPendiente colaEventos[EVENTOS_PUERTA_CAPACIDAD];
+static uint8_t  colaInicio    = 0;   // siguiente a consumir
+static uint8_t  colaCantidad  = 0;   // eventos en espera
+static uint16_t colaDescartados = 0; // desbordes acumulados
 
 static SemaphoreHandle_t estadoMutex = NULL;
 
@@ -81,25 +85,39 @@ void estadoSetOperadorActual(const char *idOperador) {
     xSemaphoreGive(estadoMutex);
 }
 
+// --- Cola FIFO de eventos de puerta ---------------------------------------
+// Se llama con el mutex ya tomado. Devuelve la ranura donde escribir el evento;
+// si la cola esta llena descarta el mas antiguo para no perder el mas reciente.
+static EventoPuertaPendiente *reservarRanura() {
+    if (colaCantidad == EVENTOS_PUERTA_CAPACIDAD) {
+        colaInicio = (colaInicio + 1) % EVENTOS_PUERTA_CAPACIDAD;
+        colaCantidad--;
+        colaDescartados++;
+    }
+
+    uint8_t indice = (colaInicio + colaCantidad) % EVENTOS_PUERTA_CAPACIDAD;
+    colaCantidad++;
+
+    EventoPuertaPendiente *ranura = &colaEventos[indice];
+    memset(ranura, 0, sizeof(EventoPuertaPendiente));
+    return ranura;
+}
+
+static void copiarCampo(char *destino, const char *origen, size_t tamDestino) {
+    strncpy(destino, origen, tamDestino - 1);
+    destino[tamDestino - 1] = '\0';
+}
+
 void estadoNotificarEventoPuerta(const char *accion, const char *idOperador,
                                   const char *metodo, int huevosDelta) {
     xSemaphoreTake(estadoMutex, portMAX_DELAY);
 
-    eventoPendiente.pendiente = true;
-
-    strncpy(eventoPendiente.tipo, "puerta", sizeof(eventoPendiente.tipo) - 1);
-    eventoPendiente.tipo[sizeof(eventoPendiente.tipo) - 1] = '\0';
-
-    strncpy(eventoPendiente.accion, accion, sizeof(eventoPendiente.accion) - 1);
-    eventoPendiente.accion[sizeof(eventoPendiente.accion) - 1] = '\0';
-
-    strncpy(eventoPendiente.idOperador, idOperador, sizeof(eventoPendiente.idOperador) - 1);
-    eventoPendiente.idOperador[sizeof(eventoPendiente.idOperador) - 1] = '\0';
-
-    strncpy(eventoPendiente.metodo, metodo, sizeof(eventoPendiente.metodo) - 1);
-    eventoPendiente.metodo[sizeof(eventoPendiente.metodo) - 1] = '\0';
-
-    eventoPendiente.huevosDelta = huevosDelta;
+    EventoPuertaPendiente *evento = reservarRanura();
+    evento->tipo = EVENTO_PUERTA_ACCESO;
+    copiarCampo(evento->accion, accion, sizeof(evento->accion));
+    copiarCampo(evento->idOperador, idOperador, sizeof(evento->idOperador));
+    copiarCampo(evento->metodo, metodo, sizeof(evento->metodo));
+    evento->huevosDelta = huevosDelta;
 
     xSemaphoreGive(estadoMutex);
 }
@@ -107,13 +125,9 @@ void estadoNotificarEventoPuerta(const char *accion, const char *idOperador,
 void estadoNotificarTarjetaNoRegistrada(const char *uidHex) {
     xSemaphoreTake(estadoMutex, portMAX_DELAY);
 
-    eventoPendiente.pendiente = true;
-
-    strncpy(eventoPendiente.tipo, "tarjeta_no_registrada", sizeof(eventoPendiente.tipo) - 1);
-    eventoPendiente.tipo[sizeof(eventoPendiente.tipo) - 1] = '\0';
-
-    strncpy(eventoPendiente.uidHex, uidHex, sizeof(eventoPendiente.uidHex) - 1);
-    eventoPendiente.uidHex[sizeof(eventoPendiente.uidHex) - 1] = '\0';
+    EventoPuertaPendiente *evento = reservarRanura();
+    evento->tipo = EVENTO_PUERTA_TARJETA_NO_REGISTRADA;
+    copiarCampo(evento->uidHex, uidHex, sizeof(evento->uidHex));
 
     xSemaphoreGive(estadoMutex);
 }
@@ -121,11 +135,21 @@ void estadoNotificarTarjetaNoRegistrada(const char *uidHex) {
 bool estadoConsumirEventoPuerta(EventoPuertaPendiente &destino) {
     bool habia = false;
     xSemaphoreTake(estadoMutex, portMAX_DELAY);
-    if (eventoPendiente.pendiente) {
-        destino = eventoPendiente;
-        eventoPendiente.pendiente = false;
+    if (colaCantidad > 0) {
+        destino = colaEventos[colaInicio];
+        colaEventos[colaInicio].tipo = EVENTO_PUERTA_NINGUNO;
+        colaInicio = (colaInicio + 1) % EVENTOS_PUERTA_CAPACIDAD;
+        colaCantidad--;
         habia = true;
     }
     xSemaphoreGive(estadoMutex);
     return habia;
+}
+
+uint16_t estadoEventosPuertaDescartados() {
+    uint16_t descartados;
+    xSemaphoreTake(estadoMutex, portMAX_DELAY);
+    descartados = colaDescartados;
+    xSemaphoreGive(estadoMutex);
+    return descartados;
 }
