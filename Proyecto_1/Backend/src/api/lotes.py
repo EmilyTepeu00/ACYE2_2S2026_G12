@@ -13,6 +13,8 @@ def crear_lote():
         return jsonify({"errores": errores}), 400
     lote = LoteHuevo.build(data)
     lote_creado = db.crear_lote(lote)
+    if lote_creado is None:
+        return jsonify({"mensaje": "Base de datos no disponible."}), 503
     return jsonify(serialize_doc(lote_creado)), 201
 
 

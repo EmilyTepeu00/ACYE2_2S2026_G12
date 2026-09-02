@@ -3,7 +3,9 @@ import atexit
 from flask import Flask, jsonify
 from flask_cors import CORS
 
+from src import auth
 from src.api import register_routes
+from src.api.docs import registrar_documentacion
 from src.config import config
 from src.logger import get_logger
 from src.mqtt import init as mqtt_init
@@ -19,6 +21,8 @@ def create_app():
     CORS(app, resources={r"/api/*": {"origins": "*"}})
 
     register_routes(app)
+    auth.init(app)
+    registrar_documentacion(app)
 
     @app.get("/")
     def index():
@@ -27,7 +31,16 @@ def create_app():
                 "proyecto": config.REPORT_PROJECT_NAME,
                 "mensaje": "API de SmartEgg activa.",
                 "node_id": config.NODE_ID,
+                "documentacion": "/api/docs",
+                "openapi": "/api/openapi.yaml",
                 "endpoints": [
+                    "/api/auth/login",
+                    "/api/auth/yo",
+                    "/api/auth/usuarios",
+                    "/api/perfil",
+                    "/api/perfil/diagnosticos",
+                    "/api/perfil/informes",
+                    "/api/perfil/reporte.pdf",
                     "/api/sensores/actual",
                     "/api/sensores/historial",
                     "/api/sensores/estadisticas",
@@ -59,6 +72,14 @@ def create_app():
             "base_datos": db.disponible,
         }
         return jsonify(estado), 200
+
+    @app.errorhandler(401)
+    def no_autenticado(_error):
+        return jsonify({"mensaje": "No autenticado."}), 401
+
+    @app.errorhandler(403)
+    def sin_permisos(_error):
+        return jsonify({"mensaje": "No tiene permisos para esta operación."}), 403
 
     @app.errorhandler(404)
     def not_found(_error):

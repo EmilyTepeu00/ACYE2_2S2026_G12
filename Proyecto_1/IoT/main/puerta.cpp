@@ -1,5 +1,5 @@
 /*
-  puerta.cpp - SmartEgg Proyecto 1 - Integrante 1
+  puerta.cpp - SmartEgg: control de acceso de la puerta
 
   Control de acceso: solo las tarjetas registradas en la tabla OPERADORES
   pueden destrabar y trabar la incubadora. Cada apertura y cierre se encola

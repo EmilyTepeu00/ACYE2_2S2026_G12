@@ -81,6 +81,25 @@ class Config:
     HUM_MIN = _get_float("HUM_MIN", 50.0)
     HUM_MAX = _get_float("HUM_MAX", 65.0)
 
+    # --- Autenticacion y roles ---
+    # Si se desactiva, todos los endpoints quedan abiertos. Solo para depurar.
+    AUTH_ENABLED = _get_bool("AUTH_ENABLED", True)
+    JWT_SECRET = _get_str("JWT_SECRET", "cambiar-esta-clave-en-produccion")
+    JWT_ALGORITMO = _get_str("JWT_ALGORITMO", "HS256")
+    JWT_EXPIRA_HORAS = _get_int("JWT_EXPIRA_HORAS", 12)
+
+    # Usuarios que se siembran al arrancar si la coleccion esta vacia.
+    AUTH_SEED_USUARIOS = _get_bool("AUTH_SEED_USUARIOS", True)
+    ADMIN_USERNAME = _get_str("ADMIN_USERNAME", "admin")
+    ADMIN_PASSWORD = _get_str("ADMIN_PASSWORD", "admin123")
+    ADMIN_NOMBRE = _get_str("ADMIN_NOMBRE", "Administrador SmartEgg")
+    OP1_USERNAME = _get_str("OP1_USERNAME", "operador1")
+    OP1_PASSWORD = _get_str("OP1_PASSWORD", "operador1")
+    OP1_ID_OPERADOR = _get_str("OP1_ID_OPERADOR", "OP1")
+    OP2_USERNAME = _get_str("OP2_USERNAME", "operador2")
+    OP2_PASSWORD = _get_str("OP2_PASSWORD", "operador2")
+    OP2_ID_OPERADOR = _get_str("OP2_ID_OPERADOR", "OP2")
+
     # Reportes
     REPORT_FACULTY_NAME = _get_str(
         "REPORT_FACULTY_NAME",
