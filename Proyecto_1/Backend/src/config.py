@@ -1,0 +1,95 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _get_bool(env_name: str, default: bool) -> bool:
+    value = os.getenv(env_name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on", "si", "sí")
+
+
+def _get_float(env_name: str, default: float) -> float:
+    value = os.getenv(env_name)
+    try:
+        return float(value) if value not in (None, "") else default
+    except ValueError:
+        return default
+
+
+def _get_int(env_name: str, default: int) -> int:
+    value = os.getenv(env_name)
+    try:
+        return int(value) if value not in (None, "") else default
+    except ValueError:
+        return default
+
+
+def _get_str(env_name: str, default: str) -> str:
+    value = os.getenv(env_name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip()
+
+
+class Config:
+    # Servidor Flask
+    FLASK_HOST = _get_str("FLASK_HOST", "0.0.0.0")
+    FLASK_PORT = _get_int("FLASK_PORT", 5000)
+    FLASK_DEBUG = _get_bool("FLASK_DEBUG", True)
+
+    # Logging
+    LOG_LEVEL = _get_str("LOG_LEVEL", "INFO").upper()
+
+    # Identidad del nodo
+    NODE_ID = _get_str("NODE_ID", "incubadora-01")
+
+    # Comunicación serial con el Arduino
+    SERIAL_ENABLED = _get_bool("SERIAL_ENABLED", True)
+    SERIAL_PORT = _get_str("SERIAL_PORT", "/dev/ttyUSB0")
+    SERIAL_BAUDRATE = _get_int("SERIAL_BAUDRATE", 9600)
+    SERIAL_TIMEOUT = _get_float("SERIAL_TIMEOUT", 1)
+    SERIAL_AUTO_DETECT = _get_bool("SERIAL_AUTO_DETECT", True)
+    SERIAL_RECONNECT_DELAY = _get_float("SERIAL_RECONNECT_DELAY", 5)
+    SERIAL_MIN_PERSIST_INTERVAL = _get_float("SERIAL_MIN_PERSIST_INTERVAL", 0)
+
+    # Broker MQTT
+    MQTT_ENABLED = _get_bool("MQTT_ENABLED", True)
+    MQTT_HOST = _get_str("MQTT_HOST", "localhost")
+    MQTT_PORT = _get_int("MQTT_PORT", 1883)
+    MQTT_KEEPALIVE = _get_int("MQTT_KEEPALIVE", 30)
+    MQTT_CLIENT_ID = _get_str("MQTT_CLIENT_ID", "smartegg-backend")
+    MQTT_USERNAME = _get_str("MQTT_USERNAME", "")
+    MQTT_PASSWORD = _get_str("MQTT_PASSWORD", "")
+    MQTT_TOPIC_PREFIX = _get_str("MQTT_TOPIC_PREFIX", "smartegg")
+    MQTT_RECONNECT_MIN_DELAY = _get_int("MQTT_RECONNECT_MIN_DELAY", 1)
+    MQTT_RECONNECT_MAX_DELAY = _get_int("MQTT_RECONNECT_MAX_DELAY", 30)
+    MQTT_PUBLISH_SPLIT_SENSORS = _get_bool("MQTT_PUBLISH_SPLIT_SENSORS", True)
+
+    # Base de datos MongoDB
+    MONGO_URI = _get_str("MONGO_URI", "mongodb://localhost:27017")
+    MONGO_DB_NAME = _get_str("MONGO_DB_NAME", "smartegg")
+    MONGO_REQUIRED = _get_bool("MONGO_REQUIRED", False)
+    MONGO_RECONNECT_DELAY = _get_float("MONGO_RECONNECT_DELAY", 10)
+
+    # Umbrales del sistema
+    TEMP_MIN = _get_float("TEMP_MIN", 37.0)
+    TEMP_MAX = _get_float("TEMP_MAX", 38.0)
+    HUM_MIN = _get_float("HUM_MIN", 50.0)
+    HUM_MAX = _get_float("HUM_MAX", 65.0)
+
+    # Reportes
+    REPORT_FACULTY_NAME = _get_str(
+        "REPORT_FACULTY_NAME",
+        "Facultad de Ingeniería - Escuela de Ciencias y Sistemas - USAC",
+    )
+    REPORT_PROJECT_NAME = _get_str(
+        "REPORT_PROJECT_NAME", "SmartEgg - Plataforma IoT Distribuida"
+    )
+    REPORT_TIMEZONE_LABEL = _get_str("REPORT_TIMEZONE_LABEL", "UTC")
+
+
+config = Config()
