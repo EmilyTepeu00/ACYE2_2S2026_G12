@@ -1,12 +1,14 @@
 #include <Arduino_FreeRTOS.h>
 #include <task.h>
 #include <semphr.h>
+#include <string.h>
 
 #include "sensors.h"
 #include "logica_umbrales.h"
 #include "actuators.h"
 #include "lcd_display.h"
 #include "estado_compartido.h"
+#include "puerta.h"            
 
 #define MS_A_TICKS(ms)                                                        \
     ( (TickType_t)( ((uint32_t)(ms) * configTICK_RATE_HZ) / 1000UL ) > 0      \
@@ -19,10 +21,12 @@ static const TickType_t PERIODO_CONTROL  = MS_A_TICKS(250);
 static const TickType_t PERIODO_LCD      = MS_A_TICKS(500);
 static const TickType_t PERIODO_SERIAL   = MS_A_TICKS(1000);
 static const TickType_t PERIODO_SENSORES = MS_A_TICKS(MUESTREO_MS);
+static const TickType_t PERIODO_PUERTA   = MS_A_TICKS(20);   
 
 #define PRIO_ENTRADAS   (tskIDLE_PRIORITY + 3)
 #define PRIO_SERVO      (tskIDLE_PRIORITY + 2)
 #define PRIO_CONTROL    (tskIDLE_PRIORITY + 2)
+#define PRIO_PUERTA     (tskIDLE_PRIORITY + 2)   
 #define PRIO_SENSORES   (tskIDLE_PRIORITY + 1)
 #define PRIO_LCD        (tskIDLE_PRIORITY + 1)
 #define PRIO_SERIAL     (tskIDLE_PRIORITY + 1)
@@ -33,6 +37,7 @@ static void TareaControl(void *pvParameters);
 static void TareaServo(void *pvParameters);
 static void TareaLCD(void *pvParameters);
 static void TareaSerial(void *pvParameters);
+static void TareaPuerta(void *pvParameters);   
 
 #define STACK_ENTRADAS  224
 #define STACK_SENSORES  512
@@ -40,6 +45,7 @@ static void TareaSerial(void *pvParameters);
 #define STACK_SERVO     256
 #define STACK_LCD       320
 #define STACK_SERIAL    320
+#define STACK_PUERTA    384   
 
 static void crearTarea(TaskFunction_t fn, const char *nombre,
                        uint16_t stack, UBaseType_t prioridad) {
@@ -55,6 +61,7 @@ void setup() {
     lcd_init();
     actuadoresInit();
     sensors_init();
+    puertaInit();          
 
     if (!estadoInit()) {
         Serial.println(F("ERROR: no se pudo crear el mutex de estado"));
@@ -67,6 +74,7 @@ void setup() {
     crearTarea(TareaServo,    "Servo",    STACK_SERVO,    PRIO_SERVO);
     crearTarea(TareaLCD,      "LCD",      STACK_LCD,      PRIO_LCD);
     crearTarea(TareaSerial,   "Serial",   STACK_SERIAL,   PRIO_SERIAL);
+    crearTarea(TareaPuerta,   "Puerta",   STACK_PUERTA,   PRIO_PUERTA);  
 
     Serial.println(F("SmartEgg: iniciando planificador"));
 
@@ -171,6 +179,20 @@ static void TareaLCD(void *pvParameters) {
     }
 }
 
+
+static void TareaPuerta(void *pvParameters) {
+    (void) pvParameters;
+
+    TickType_t ultimaEjecucion = xTaskGetTickCount();
+
+    for (;;) {
+        puertaActualizar();
+
+        vTaskDelayUntil(&ultimaEjecucion, PERIODO_PUERTA);
+    }
+}
+
+
 static void TareaSerial(void *pvParameters) {
     (void) pvParameters;
 
@@ -179,20 +201,49 @@ static void TareaSerial(void *pvParameters) {
     for (;;) {
         EstadoSistema estado = estadoLeer();
 
-        Serial.print("Temperatura: ");
+        Serial.print(F("{\"temperatura\":"));
         Serial.print(estado.temperatura);
-        Serial.print(", ");
-        Serial.print("Humedad: ");
+        Serial.print(F(",\"humedad\":"));
         Serial.print(estado.humedad);
-        Serial.print(", ");
-        Serial.print("Sistema Encendido: ");
+        Serial.print(F(",\"sistema_encendido\":"));
         Serial.print(estado.sistemaEncendido ? 1 : 0);
-        Serial.print(", ");
-        Serial.print("Alarma: ");
+        Serial.print(F(",\"alarma\":"));
         Serial.print(estado.alarmaActiva ? 1 : 0);
-        Serial.print(", ");
-        Serial.print("Espacios Libres: ");
-        Serial.println(estado.espaciosLibres);
+        Serial.print(F(",\"espacios_libres\":"));
+        Serial.print(estado.espaciosLibres);
+        Serial.print(F(",\"puerta_abierta\":"));
+        Serial.print(estado.puertaAbierta ? 1 : 0);
+        Serial.print(F(",\"id_operador_actual\":"));
+        if (strlen(estado.idOperadorActual) > 0) {
+            Serial.print(F("\""));
+            Serial.print(estado.idOperadorActual);
+            Serial.print(F("\""));
+        } else {
+            Serial.print(F("null"));
+        }
+        Serial.println(F("}"));
+
+        EventoPuertaPendiente evento;
+        if (estadoConsumirEventoPuerta(evento)) {
+            if (strcmp(evento.tipo, "puerta") == 0) {
+                Serial.print(F("{\"evento\":\"puerta\",\"accion\":\""));
+                Serial.print(evento.accion);
+                Serial.print(F("\",\"id_operador\":\""));
+                Serial.print(evento.idOperador);
+                Serial.print(F("\",\"metodo\":\""));
+                Serial.print(evento.metodo);
+                Serial.print(F("\""));
+                if (strcmp(evento.accion, "cerrar") == 0) {
+                    Serial.print(F(",\"huevos_delta\":"));
+                    Serial.print(evento.huevosDelta);
+                }
+                Serial.println(F("}"));
+            } else if (strcmp(evento.tipo, "tarjeta_no_registrada") == 0) {
+                Serial.print(F("{\"evento\":\"tarjeta_no_registrada\",\"uid\":\""));
+                Serial.print(evento.uidHex);
+                Serial.println(F("\"}"));
+            }
+        }
 
         vTaskDelayUntil(&ultimaEjecucion, PERIODO_SERIAL);
     }
