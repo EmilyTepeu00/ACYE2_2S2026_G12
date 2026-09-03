@@ -5,3 +5,5 @@ que cambia es: src/serial/persistence.py
 
 Ni el lector serial ni el cliente MQTT se enteran del cambio.
 """
+
+from src.db.repository import db
