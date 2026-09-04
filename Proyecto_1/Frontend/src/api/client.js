@@ -1,5 +1,8 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
+// Mismo nombre de llave que usa AuthContext para guardar el token
+export const TOKEN_STORAGE_KEY = "smartegg_token";
+
 class ApiError extends Error {
   constructor(message, status, payload) {
     super(message);
@@ -10,18 +13,23 @@ class ApiError extends Error {
 }
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-    ...options,
-  });
+  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
+
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers, ...options });
 
   let payload = null;
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
     payload = await res.json().catch(() => null);
+  }
+
+  if (res.status === 401 && token) {
+    window.dispatchEvent(new CustomEvent("smartegg:unauthorized"));
   }
 
   if (!res.ok) {
