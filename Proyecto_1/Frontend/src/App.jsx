@@ -9,6 +9,8 @@ import { Historial } from "./pages/Historial";
 import { Alarmas } from "./pages/Alarmas";
 import { Lotes } from "./pages/Lotes";
 import { Reportes } from "./pages/Reportes";
+import { Perfil } from "./pages/Perfil";
+import { Operadores } from "./pages/Operadores";
 
 function App() {
   return (
@@ -24,6 +26,8 @@ function App() {
         />
         <Routes>
           <Route path="/login" element={<Login />} />
+
+          {/* Todo lo que sigue requiere sesión iniciada */}
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/" element={<Dashboard />} />
@@ -31,6 +35,14 @@ function App() {
               <Route path="/alarmas" element={<Alarmas />} />
               <Route path="/lotes" element={<Lotes />} />
               <Route path="/reportes" element={<Reportes />} />
+              <Route path="/perfil" element={<Perfil />} />
+            </Route>
+          </Route>
+
+          {/* Solo administrador. */}
+          <Route element={<ProtectedRoute rolesPermitidos={["administrador"]} />}>
+            <Route element={<Layout />}>
+              <Route path="/operadores" element={<Operadores />} />
             </Route>
           </Route>
         </Routes>

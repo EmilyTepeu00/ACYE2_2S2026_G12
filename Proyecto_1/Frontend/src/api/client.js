@@ -47,4 +47,45 @@ export const api = {
   delete: (path) => request(path, { method: "DELETE" }),
 };
 
+// Descarga de reportes PDF
+export async function fetchBlob(path) {
+  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+
+  if (res.status === 401 && token) {
+    window.dispatchEvent(new CustomEvent("smartegg:unauthorized"));
+  }
+
+  if (!res.ok) {
+    let mensaje = `No se pudo generar el archivo (${res.status})`;
+    try {
+      const payload = await res.json();
+      mensaje = payload?.mensaje || mensaje;
+    } catch {
+      // Mensaje por defecto si no se puede parsear el JSON de error
+    }
+    throw new ApiError(mensaje, res.status);
+  }
+
+  return res;
+}
+
+export async function descargarBlob(res, defaultFilename) {
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = disposition.match(/filename="?([^"]+)"?/);
+  const filename = match?.[1] || defaultFilename;
+
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export { ApiError };

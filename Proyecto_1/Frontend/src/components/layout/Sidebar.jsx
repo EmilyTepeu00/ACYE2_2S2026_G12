@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import clsx from "clsx";
-import { LayoutDashboard, History, BellRing, Boxes, FileDown, Egg } from "lucide-react";
+import { LayoutDashboard, History, BellRing, Boxes, FileDown, Egg, UserCircle, Users } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 
 const LINKS = [
   { to: "/", label: "Panel en vivo", icon: LayoutDashboard, end: true },
@@ -8,16 +9,19 @@ const LINKS = [
   { to: "/alarmas", label: "Alarmas", icon: BellRing },
   { to: "/lotes", label: "Lotes", icon: Boxes },
   { to: "/reportes", label: "Reportes", icon: FileDown },
+  { to: "/perfil", label: "Mi perfil", icon: UserCircle },
 ];
 
+const LINKS_ADMIN = [{ to: "/operadores", label: "Operadores", icon: Users }];
+
 export function Sidebar({ open, onClose }) {
+  const { esAdministrador } = useAuth();
+  const links = esAdministrador ? [...LINKS, ...LINKS_ADMIN] : LINKS;
+
   return (
     <>
       {open && (
-        <div
-          className="fixed inset-0 z-30 bg-slate-950/70 backdrop-blur-sm lg:hidden"
-          onClick={onClose}
-        />
+        <div className="fixed inset-0 z-30 bg-slate-950/70 backdrop-blur-sm lg:hidden" onClick={onClose} />
       )}
       <aside
         className={clsx(
@@ -36,7 +40,7 @@ export function Sidebar({ open, onClose }) {
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-4">
-          {LINKS.map(({ to, label, icon: Icon, end }) => (
+          {links.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -45,9 +49,7 @@ export function Sidebar({ open, onClose }) {
               className={({ isActive }) =>
                 clsx(
                   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-amber-500/10 text-amber-400"
-                    : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                  isActive ? "bg-amber-500/10 text-amber-400" : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
                 )
               }
             >

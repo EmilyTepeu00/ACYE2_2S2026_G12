@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "./client";
+import { API_BASE_URL, fetchBlob, descargarBlob } from "./client";
 
 export async function descargarReportePdf(tecnico) {
   const params = new URLSearchParams();
@@ -8,18 +8,15 @@ export async function descargarReportePdf(tecnico) {
   if (!res.ok) {
     throw new Error(`No se pudo generar el reporte (${res.status})`);
   }
+  await descargarBlob(res, "smartegg_reporte.pdf");
+}
 
-  const blob = await res.blob();
-  const disposition = res.headers.get("content-disposition") || "";
-  const match = disposition.match(/filename="?([^"]+)"?/);
-  const filename = match?.[1] || `smartegg_reporte.pdf`;
+// Reporte PDF de un operador específico. Un operador solo puede pedir el suyo (el backend responde 403 si pide el de otro)
+// admin puede pedir el de cualquiera
+export async function descargarReportePorOperador(idOperador, { tecnico } = {}) {
+  const params = new URLSearchParams();
+  if (tecnico) params.set("tecnico", tecnico);
 
-  const url = window.URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(url);
+  const res = await fetchBlob(`/api/reportes/pdf/operador/${idOperador}?${params.toString()}`);
+  await descargarBlob(res, `smartegg_reporte_${idOperador}.pdf`);
 }
