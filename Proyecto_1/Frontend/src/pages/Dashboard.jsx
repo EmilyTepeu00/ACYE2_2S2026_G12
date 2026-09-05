@@ -9,6 +9,7 @@ import { AlarmBanner } from "../components/dashboard/AlarmBanner";
 import { LiveChart } from "../components/dashboard/LiveChart";
 import { THRESHOLDS } from "../utils/constants";
 import { formatDateTime, timeAgo } from "../utils/format";
+import { IncubadoraViz} from "../viz/IncubadoraViz";
 
 export function Dashboard() {
   const { lectura, history, streamConnected, error } = useSensorStream();
@@ -96,6 +97,8 @@ export function Dashboard() {
           />
         </div>
       </Card>
+
+      <IncubadoraViz temperatura={lectura?.temperatura} espaciosLibres={lectura?.espacios_libres ?? 6} rotacionActiva={lectura?.rotacion} />
 
       <LiveChart history={history} />
     </div>
