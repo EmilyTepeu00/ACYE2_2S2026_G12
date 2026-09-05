@@ -4,6 +4,7 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { GlobalAlarmListener } from "./GlobalAlarmListener";
 import { useConnectionStatus } from "../../hooks/useConnectionStatus";
+import logoIcono from "../../assets/logo-icono.png";
 
 export function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -21,6 +22,12 @@ export function Layout() {
           </div>
         </main>
       </div>
+
+      <img
+        src={logoIcono}
+        alt=""
+        className="pointer-events-none fixed bottom-4 right-4 h-16 w-16 opacity-10 select-none"
+      />
     </div>
   );
 }
