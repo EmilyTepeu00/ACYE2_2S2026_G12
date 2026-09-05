@@ -7,6 +7,7 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas as pdfcanvas
 from reportlab.platypus import (
     Image,
@@ -184,6 +185,26 @@ def _construir_estilos():
         ),
     }
 
+def _anchos_columna(encabezados, proporciones, ancho_disponible, fuente="Helvetica-Bold", tam=8.5, padding=14):
+    minimos = [stringWidth(h, fuente, tam) + padding for h in encabezados]
+    total_prop = sum(proporciones) or 1
+    anchos = [ancho_disponible * (p / total_prop) for p in proporciones]
+
+    faltante = 0
+    ajustables = []
+    for i, (a, m) in enumerate(zip(anchos, minimos)):
+        if a < m:
+            faltante += m - a
+            anchos[i] = m
+        else:
+            ajustables.append(i)
+
+    if faltante and ajustables:
+        total_ajustable = sum(anchos[i] for i in ajustables)
+        for i in ajustables:
+            anchos[i] -= faltante * (anchos[i] / total_ajustable)
+
+    return anchos
 
 # Tablas
 def _tabla(
@@ -196,9 +217,8 @@ def _tabla(
     columnas_numericas=(),
 ):
     """Construye una tabla"""
-    total = sum(proporciones) or 1
-    col_widths = [ancho_disponible * (p / total) for p in proporciones]
-
+    col_widths = _anchos_columna(encabezados, proporciones, ancho_disponible)
+    
     data = [[Paragraph(_texto_celda(h), estilos["th"]) for h in encabezados]]
     for fila in filas:
         celda_fila = []
