@@ -11,7 +11,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from src.auth.security import hash_password
 from src.config import config
-from src.database import db
+from src.db import db
 from src.logger import get_logger
 
 log = get_logger("auth.repo")

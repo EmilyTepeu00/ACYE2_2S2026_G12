@@ -1,9 +1,20 @@
-"""Carpeta reservada a michelle (modelos, migraciones y repositorios).
+"""
+Capa de datos de SmartEgg.
 
-Cuando esta carpeta tenga los archivos definitivos, el único archivo 
-que cambia es: src/serial/persistence.py
+Es el unico modulo del backend que habla con MongoDB:
 
-Ni el lector serial ni el cliente MQTT se enteran del cambio.
+    connection.py   conexion, indices y modo degradado
+    repository.py   las consultas del dominio (la clase Database)
+
+Todo el backend importa la instancia ya construida:
+
+    from src.db import db
+
+Cambiar de motor de base de datos significa reescribir estos dos archivos
+respetando los nombres y las formas de retorno de repository.py. Ni el lector
+serial, ni el cliente MQTT, ni la API se enteran.
 """
 
-from src.db.repository import db
+from src.db.repository import Database, db
+
+__all__ = ["db", "Database"]

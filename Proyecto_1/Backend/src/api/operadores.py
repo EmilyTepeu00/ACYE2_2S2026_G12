@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 from pymongo.errors import DuplicateKeyError
 
-from src.database import db
+from src.db import db
 from src.models import Operador, serialize_doc, serialize_list
 
 operadores_bp = Blueprint("operadores", __name__)

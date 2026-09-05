@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from src.config import config
-from src.database import db
+from src.db import db
 from src.mqtt import mqtt_publisher, topics
 from src.serial.reader import serial_reader
 

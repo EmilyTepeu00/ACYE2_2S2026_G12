@@ -3,7 +3,7 @@ from io import BytesIO
 
 from flask import Blueprint, jsonify, request, send_file
 
-from src.database import db
+from src.db import db
 from src.reports import generar_reporte_pdf
 
 reports_bp = Blueprint("reports", __name__)

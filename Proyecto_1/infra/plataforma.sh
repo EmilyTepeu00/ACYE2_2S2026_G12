@@ -24,10 +24,32 @@ uso() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
 
   arriba)
-    # --build reconstruye la imagen del backend si cambio el codigo.
-    # -d la deja en segundo plano (detached).
+    # --build reconstruye las imagenes si cambio el codigo.
+    # -d las deja en segundo plano (detached).
     docker compose up -d --build
     echo
+
+    # `up -d` vuelve apenas los contenedores ARRANCAN, no cuando estan listos.
+    # Sin esta espera, un "verificar" inmediato da 502 con todo bien: el proxy
+    # ya responde pero gunicorn todavia no. Se espera al healthcheck real.
+    echo -n "Esperando a que los servicios queden listos"
+    for _ in $(seq 1 60); do
+      pendientes=0
+      for servicio in backend frontend caddy mongo mosquitto; do
+        estado=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}sin-sonda{{end}}' \
+                 "smartegg-$servicio" 2>/dev/null || echo "ausente")
+        case "$estado" in
+          healthy|sin-sonda) ;;
+          *) pendientes=$((pendientes + 1)) ;;
+        esac
+      done
+      [ "$pendientes" -eq 0 ] && break
+      echo -n "."
+      sleep 2
+    done
+    echo
+    echo
+
     docker compose ps
     ;;
 

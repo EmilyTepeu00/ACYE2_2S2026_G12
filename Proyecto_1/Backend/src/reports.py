@@ -20,7 +20,7 @@ from reportlab.platypus import (
 )
 
 from src.config import config
-from src.database import db
+from src.db import db
 from src.logger import get_logger
 
 log = get_logger("reports")

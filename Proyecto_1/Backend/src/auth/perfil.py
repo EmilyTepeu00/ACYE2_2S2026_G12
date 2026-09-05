@@ -16,7 +16,7 @@ from src.auth.decorators import (
     resolver_id_operador,
     usuario_actual,
 )
-from src.database import db
+from src.db import db
 from src.models import serialize_doc, serialize_list
 from src.reports import generar_reporte_pdf
 from src.serial.reader import serial_reader

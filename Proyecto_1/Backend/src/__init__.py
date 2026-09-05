@@ -61,7 +61,7 @@ def create_app():
 
     @app.get("/health")
     def health():
-        from src.database import db
+        from src.db import db
         from src.mqtt import mqtt_publisher
         from src.serial.reader import serial_reader
 

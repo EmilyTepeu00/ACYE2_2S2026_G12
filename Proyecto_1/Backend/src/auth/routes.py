@@ -6,7 +6,7 @@ from pymongo.errors import DuplicateKeyError
 from src.auth.decorators import requiere_admin, requiere_auth, usuario_actual
 from src.auth.repository import ROLES_OPERADOR, ROLES_VALIDOS, usuarios_repo
 from src.auth.security import generar_token, verificar_password
-from src.database import db
+from src.db import db
 from src.logger import get_logger
 from src.models import serialize_list
 from src.config import config

@@ -1,0 +1,333 @@
+{
+  "uid": "smartegg-tiempo-real",
+  "title": "SmartEgg - Tiempo real",
+  "description": "Estado actual del nodo, refrescado cada 5 segundos. Los datos salen de la API, que sirve la ultima lectura recibida por el puerto serial. El origen es el mismo que alimenta MQTT: la latencia entre que el nodo mide y esto lo muestra es de segundos.",
+  "tags": ["smartegg", "tiempo-real"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "editable": true,
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Temperatura ahora",
+      "description": "Ultima lectura del DHT11. El rango optimo de incubacion es 37-38 C.",
+      "gridPos": { "h": 6, "w": 5, "x": 0, "y": 0 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "green", "value": 37 },
+              { "color": "red", "value": 38 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "/api/sensores/actual",
+          "url_options": { "method": "GET" },
+          "root_selector": "",
+          "columns": [{ "selector": "temperatura", "text": "Temperatura", "type": "number" }]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Humedad ahora",
+      "description": "Ultima lectura del DHT11. El rango optimo es 50-65 %.",
+      "gridPos": { "h": 6, "w": 5, "x": 5, "y": 0 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "humidity",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 50 },
+              { "color": "red", "value": 65 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "/api/sensores/actual",
+          "url_options": { "method": "GET" },
+          "root_selector": "",
+          "columns": [{ "selector": "humedad", "text": "Humedad", "type": "number" }]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Espacios libres en la bandeja",
+      "description": "Lo reportan los finales de carrera. De 6 espacios totales.",
+      "gridPos": { "h": 6, "w": 4, "x": 10, "y": 0 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "max": 6,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 4 },
+              { "color": "orange", "value": 6 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "/api/sensores/actual",
+          "url_options": { "method": "GET" },
+          "root_selector": "",
+          "columns": [{ "selector": "espacios_libres", "text": "Libres", "type": "number" }]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Estado de los actuadores",
+      "description": "Calefaccion, ventilacion y rotacion tal como los reporta el nodo. La rotacion se activa cada 2 minutos.",
+      "gridPos": { "h": 6, "w": 10, "x": 14, "y": 0 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "APAGADO", "color": "text", "index": 0 } } },
+            { "type": "value", "options": { "1": { "text": "ENCENDIDO", "color": "green", "index": 1 } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "text", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "/api/sensores/actual",
+          "url_options": { "method": "GET" },
+          "root_selector": "",
+          "columns": [
+            { "selector": "calefaccion", "text": "Calefaccion", "type": "number" },
+            { "selector": "ventilacion", "text": "Ventilacion", "type": "number" },
+            { "selector": "rotacion", "text": "Rotacion", "type": "number" },
+            { "selector": "alarma", "text": "Alarma", "type": "number" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Ultimos 15 minutos",
+      "description": "Temperatura y humedad agrupadas por minuto. Las lineas se corren solas con cada refresco.",
+      "gridPos": { "h": 10, "w": 16, "x": 0, "y": 6 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "custom": { "lineWidth": 2, "fillOpacity": 10, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Temperatura" },
+            "properties": [
+              { "id": "unit", "value": "celsius" },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Humedad" },
+            "properties": [
+              { "id": "unit", "value": "humidity" },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }
+            ]
+          }
+        ]
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "timeseries",
+          "url": "/api/historico/series?intervalo=1&desde=${__from:date:iso}&hasta=${__to:date:iso}",
+          "url_options": { "method": "GET" },
+          "root_selector": "series",
+          "columns": [
+            { "selector": "timestamp", "text": "time", "type": "timestamp" },
+            { "selector": "temp_prom", "text": "Temperatura", "type": "number" },
+            { "selector": "hum_prom", "text": "Humedad", "type": "number" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Alarmas recientes",
+      "description": "Las ultimas condiciones criticas. 'activa' en true significa que sigue sin resolverse.",
+      "gridPos": { "h": 10, "w": 8, "x": 16, "y": 6 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Activa" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "true": { "text": "SI", "color": "red", "index": 0 } } },
+                  { "type": "value", "options": { "false": { "text": "resuelta", "color": "green", "index": 1 } } }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": { "showHeader": true },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "/api/sensores/alarmas?limit=10",
+          "url_options": { "method": "GET" },
+          "root_selector": "",
+          "columns": [
+            { "selector": "inicio", "text": "Inicio", "type": "timestamp" },
+            { "selector": "tipo", "text": "Tipo", "type": "string" },
+            { "selector": "severidad", "text": "Severidad", "type": "string" },
+            { "selector": "duracion_segundos", "text": "Duracion (s)", "type": "number" },
+            { "selector": "activa", "text": "Activa", "type": "string" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Ultimos accesos a la incubadora",
+      "description": "Aperturas y cierres con el operador que paso la tarjeta. 'denegado' es una tarjeta no registrada.",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto" } },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Accion" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "abrir": { "color": "orange", "index": 0 } } },
+                  { "type": "value", "options": { "cerrar": { "color": "green", "index": 1 } } },
+                  { "type": "value", "options": { "denegado": { "color": "red", "index": 2 } } }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": { "showHeader": true },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "smartegg-api" },
+          "type": "json",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "/api/puerta/eventos?limit=15",
+          "url_options": { "method": "GET" },
+          "root_selector": "",
+          "columns": [
+            { "selector": "timestamp", "text": "Cuando", "type": "timestamp" },
+            { "selector": "accion", "text": "Accion", "type": "string" },
+            { "selector": "id_operador", "text": "Operador", "type": "string" },
+            { "selector": "metodo", "text": "Metodo", "type": "string" },
+            { "selector": "huevos_delta", "text": "Huevos", "type": "number" }
+          ]
+        }
+      ]
+    }
+  ]
+}

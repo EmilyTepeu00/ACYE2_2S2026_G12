@@ -1,13 +1,14 @@
 # =============================================================================
 #  SmartEgg - Plataforma IoT distribuida
-#  Levanta broker MQTT, base de datos, backend y Grafana en una red propia.
+#  Levanta broker MQTT, base de datos, backend, frontend y Grafana en una red
+#  propia, todo detras de un unico proxy.
 #
 #      cp .env.example .env
 #      docker compose up -d
 #      docker compose ps
 #
-#  El frontend todavia no tiene Dockerfile; su servicio esta al final,
-#  comentado y listo para descomentar.
+#  Todo se consume por el puerto 8080: la SPA en /, la API en /api, el broker
+#  por WebSocket en /mqtt y Grafana en /grafana/.
 # =============================================================================
 
 name: smartegg
@@ -73,6 +74,15 @@ services:
       FLASK_PORT: 5000
     ports:
       - "${BACKEND_PORT_HOST:-5000}:5000"
+    volumes:
+      # Las herramientas de prueba (simulador del nodo y suites) NO van dentro
+      # de la imagen: se montan de solo lectura. Asi la imagen queda liviana y
+      # el simulador puede correr DENTRO del contenedor, que es la unica forma
+      # de que el backend containerizado vea su puerto serial virtual: un pty
+      # no se puede compartir entre contenedores ni con el anfitrion.
+      #
+      #     docker compose exec -d backend python tools/fake_serial.py
+      - ../Backend/tools:/app/tools:ro
     depends_on:
       mosquitto:
         condition: service_started
@@ -94,7 +104,11 @@ services:
 
   # -------------------------------------------------------------- Grafana ---
   grafana:
-    image: grafana/grafana:11.3.0
+    # 11.6.11 es el minimo que pide el datasource Infinity 4.x: en 11.3 el
+    # plugin se registra en el backend pero NO carga en el navegador (falla al
+    # resolver react/jsx-runtime, error SystemJS #7). Mismo major, asi que la
+    # base interna de Grafana migra sola.
+    image: grafana/grafana:11.6.11
     container_name: smartegg-grafana
     restart: unless-stopped
     ports:
@@ -102,8 +116,14 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
-      # El datasource de MQTT no viene con Grafana: se instala al arrancar.
-      GF_INSTALL_PLUGINS: ${GRAFANA_PLUGINS:-grafana-mqtt-datasource}
+      # Ninguno de los dos datasources viene con Grafana; se instalan al
+      # arrancar. mqtt-datasource sirve el tiempo real; infinity consulta el
+      # historico por la API REST (Mongo no tiene datasource gratuito).
+      #
+      # Las versiones van FIJAS a proposito: sin fijarlas se instala la ultima,
+      # y una version mas nueva que la Grafana de aqui arriba se registra pero
+      # no carga en el navegador.
+      GF_INSTALL_PLUGINS: ${GRAFANA_PLUGINS:-grafana-mqtt-datasource 1.3.6,yesoreyeram-infinity-datasource 4.0.0}
       GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: grafana-mqtt-datasource
       GF_USERS_DEFAULT_THEME: light
       # Grafana queda servida bajo /grafana/ detras del proxy. Sin estas dos
@@ -140,6 +160,8 @@ services:
     depends_on:
       backend:
         condition: service_started
+      frontend:
+        condition: service_started
       grafana:
         condition: service_started
       mosquitto:
@@ -169,20 +191,30 @@ services:
     networks: [smartegg_net]
 
   # ------------------------------------------------------------- Frontend ---
-  # Pendiente del Dockerfile en Proyecto_1/Frontend.
-  # frontend:
-  #   build:
-  #     context: ../Frontend
-  #     dockerfile: Dockerfile
-  #   container_name: smartegg-frontend
-  #   restart: unless-stopped
-  #   ports:
-  #     - "${FRONTEND_PORT_HOST:-5173}:80"
-  #   environment:
-  #     VITE_API_URL: http://localhost:${BACKEND_PORT_HOST:-5000}
-  #     VITE_MQTT_WS_URL: ws://localhost:${MQTT_WS_PORT_HOST:-9001}
-  #   depends_on: [backend]
-  #   networks: [smartegg_net]
+  # SPA de React compilada y servida por Nginx. No necesita variables con URLs:
+  # el codigo usa rutas relativas (/api, /mqtt) y las resuelve Caddy, asi que la
+  # misma imagen sirve en local y detras del tunel publico.
+  frontend:
+    build:
+      context: ../Frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_MQTT_TOPIC_PREFIX: ${MQTT_TOPIC_PREFIX:-smartegg}
+        VITE_MQTT_NODE_ID: ${NODE_ID:-incubadora-01}
+    image: smartegg-frontend:latest
+    container_name: smartegg-frontend
+    restart: unless-stopped
+    # Se publica solo para depurar. El acceso normal es por Caddy (puerto 8080).
+    ports:
+      - "${FRONTEND_PORT_HOST:-5173}:80"
+    depends_on: [backend]
+    networks: [smartegg_net]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   caddy_data:

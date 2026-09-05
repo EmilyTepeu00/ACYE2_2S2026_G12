@@ -7,16 +7,6 @@ from src.serial import protocol
 
 CASOS_OK = [
     (
-        "legado válido",
-        "Temperatura: 37.50, Humedad: 55.00, Sistema Encendido: 1, Alarma: 0, Espacios Libres: 3",
-        protocol.TIPO_LECTURA,
-    ),
-    (
-        "legado con espacios raros",
-        "Temperatura:37.5 ,Humedad:  55 , Sistema Encendido:1, Alarma:1, Espacios Libres:0",
-        protocol.TIPO_LECTURA,
-    ),
-    (
         "json de lectura",
         '{"tipo":"lectura","temperatura":37.8,"humedad":60,"sistema_encendido":1,'
         '"alarma":0,"espacios_libres":4,"calefaccion":0,"ventilacion":1,"rotacion":0}',
@@ -40,6 +30,19 @@ CASOS_OK = [
         '"huevos_delta":3}',
         protocol.TIPO_PUERTA,
     ),
+    # El firmware emite esto cuando alguien pasa una tarjeta que no está
+    # registrada. Antes caía en la rama de lectura y reventaba pidiendo una
+    # temperatura que el mensaje nunca trae.
+    (
+        "tarjeta no registrada",
+        '{"evento":"tarjeta_no_registrada","uid":"A1B2C3D4"}',
+        protocol.TIPO_ACCESO_DENEGADO,
+    ),
+    (
+        "tarjeta no registrada sin uid",
+        '{"evento":"tarjeta_no_registrada"}',
+        protocol.TIPO_ACCESO_DENEGADO,
+    ),
 ]
 
 CASOS_IGNORADOS = [
@@ -47,6 +50,17 @@ CASOS_IGNORADOS = [
     ("línea vacía", "   "),
     ("ruido", "\x00\xff basura"),
     ("json que no es objeto", "[1,2,3]"),
+    # El formato de texto plano es de la Práctica 1. El firmware del proyecto
+    # emite solo JSON, así que estas líneas ya no deben interpretarse: se
+    # ignoran igual que cualquier otro texto suelto del puerto serial.
+    (
+        "formato de texto viejo (Práctica 1)",
+        "Temperatura: 37.50, Humedad: 55.00, Sistema Encendido: 1, Alarma: 0, Espacios Libres: 3",
+    ),
+    (
+        "formato de texto viejo con espacios raros",
+        "Temperatura:37.5 ,Humedad:  55 , Sistema Encendido:1, Alarma:1, Espacios Libres:0",
+    ),
 ]
 
 CASOS_INVALIDOS = [

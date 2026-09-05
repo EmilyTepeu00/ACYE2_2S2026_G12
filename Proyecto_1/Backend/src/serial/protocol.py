@@ -3,6 +3,10 @@ import re
 
 TIPO_LECTURA = "lectura"
 TIPO_PUERTA = "puerta"
+# Tarjeta leída por el RFID que no corresponde a ningún operador registrado.
+# Es un intento de acceso fallido, no una apertura: se registra aparte para que
+# quede rastro de quién intentó entrar sin autorización.
+TIPO_ACCESO_DENEGADO = "acceso_denegado"
 
 # Rangos de sentido
 TEMP_RANGO_VALIDO = (-40.0, 100.0)
@@ -75,6 +79,16 @@ def _parsear_json(linea: str):
         return None
 
     tipo = str(crudo.get("tipo") or crudo.get("evento") or TIPO_LECTURA).lower()
+
+    if tipo in ("tarjeta_no_registrada", "acceso_denegado"):
+        return {
+            "tipo": TIPO_ACCESO_DENEGADO,
+            "datos": {
+                "uid": str(crudo.get("uid") or "").upper() or "desconocido",
+                "autorizado": False,
+                "origen": "serial",
+            },
+        }
 
     if tipo in ("puerta", "acceso", "evento_puerta"):
         accion = str(crudo.get("accion", "")).lower()

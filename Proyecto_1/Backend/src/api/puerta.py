@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
 
 from src.config import config
-from src.database import db
+from src.db import db
 from src.logger import get_logger
 from src.models import EventoPuerta, serialize_doc, serialize_list
 from src.mqtt import mqtt_publisher

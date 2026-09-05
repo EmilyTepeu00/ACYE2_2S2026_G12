@@ -4,12 +4,15 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, Response, jsonify, request
 
-from src.database import db
+from src.db import db
 from src.models import serialize_doc, serialize_list
 from src.mqtt import mqtt_publisher
 from src.serial.reader import serial_reader
 
 sensors_bp = Blueprint("sensors", __name__)
+
+# Cada cuanto mandar un latido en el stream SSE si el nodo no publica nada.
+HEARTBEAT_SEGUNDOS = 15
 
 
 def _parsear_fecha(valor):
@@ -122,7 +125,15 @@ def stream_lecturas():
     """Se conserva únicamente como respaldo de depuración del backend."""
 
     def event_generator():
+        # Un comentario SSE (linea que empieza con ":") de entrada. Sin esto, si
+        # todavia no hay ninguna lectura el cliente se queda sin recibir ni las
+        # cabeceras: el navegador nunca dispara onopen y parece que el endpoint
+        # esta colgado, cuando en realidad solo no hay datos que mandar.
+        yield ": conectado\n\n"
+
         ultimo_enviado = None
+        ultimo_latido = time.monotonic()
+
         while True:
             lectura = serial_reader.get_ultima_lectura()
             if lectura and lectura != ultimo_enviado:
@@ -130,6 +141,17 @@ def stream_lecturas():
                 payload = dict(lectura)
                 payload["timestamp"] = str(payload.get("timestamp"))
                 yield f"data: {json.dumps(payload)}\n\n"
+                ultimo_latido = time.monotonic()
+            elif time.monotonic() - ultimo_latido >= HEARTBEAT_SEGUNDOS:
+                # Latido periodico: mantiene viva la conexion cuando el nodo
+                # esta callado y permite detectar el corte del otro lado.
+                yield ": latido\n\n"
+                ultimo_latido = time.monotonic()
             time.sleep(1)
 
-    return Response(event_generator(), mimetype="text/event-stream")
+    respuesta = Response(event_generator(), mimetype="text/event-stream")
+    # Sin esto, un proxy intermedio puede acumular el cuerpo y el streaming
+    # deja de ser streaming.
+    respuesta.headers["Cache-Control"] = "no-cache"
+    respuesta.headers["X-Accel-Buffering"] = "no"
+    return respuesta

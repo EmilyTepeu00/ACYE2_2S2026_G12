@@ -47,15 +47,10 @@ def construir_lectura(t: float, escenario: str) -> dict:
 construir_lectura.espacios = 2
 
 
-def formatear(lectura: dict, formato: str) -> str:
-    if formato == "legado":
-        return (
-            f"Temperatura: {lectura['temperatura']:.2f}, "
-            f"Humedad: {lectura['humedad']:.2f}, "
-            f"Sistema Encendido: {lectura['sistema_encendido']}, "
-            f"Alarma: {lectura['alarma']}, "
-            f"Espacios Libres: {lectura['espacios_libres']}"
-        )
+def formatear(lectura: dict) -> str:
+    # El firmware emite JSON y el parser solo entiende JSON. El formato de texto
+    # plano de la Práctica 1 se quitó: generaba líneas que el backend descarta,
+    # y eso hacía perder tiempo buscando el fallo en el lado equivocado.
     return json.dumps(lectura, ensure_ascii=False)
 
 
@@ -113,19 +108,44 @@ def abrir_salida(args):
     maestro, esclavo = pty.openpty()
     nombre = os.ttyname(esclavo)
 
+    # El numero del pty (/dev/pts/0, /dev/pts/1, ...) NO es estable: depende de
+    # que otra cosa haya pedido un pty antes, y cada sesion `docker exec` con
+    # terminal se lleva uno. Si el backend tiene SERIAL_PORT=/dev/pts/0 fijo,
+    # termina escuchando un pty que no es el nuestro y no recibe nada.
+    #
+    # Por eso se crea un enlace con nombre fijo: el backend apunta siempre ahi
+    # y no importa que numero le haya tocado al pty.
+    enlace = args.enlace
+    if enlace:
+        try:
+            if os.path.islink(enlace) or os.path.exists(enlace):
+                os.unlink(enlace)
+            os.symlink(nombre, enlace)
+            # El backend corre como otro usuario dentro del contenedor y tiene
+            # que poder leer el pty.
+            os.chmod(nombre, 0o666)
+        except OSError as exc:
+            print(f"No se pudo crear el enlace {enlace}: {exc}", file=sys.stderr)
+            enlace = None
+
     def escribir(linea):
         os.write(maestro, (linea + "\r\n").encode("utf-8"))
 
     def cerrar():
+        if enlace:
+            try:
+                os.unlink(enlace)
+            except OSError:
+                pass
         os.close(maestro)
         os.close(esclavo)
 
-    return escribir, cerrar, nombre
+    descripcion = f"{enlace} -> {nombre}" if enlace else nombre
+    return escribir, cerrar, descripcion
 
 
 def main():
     parser = argparse.ArgumentParser(description="Simulador serial del nodo SmartEgg")
-    parser.add_argument("--formato", choices=["json", "legado"], default="json")
     parser.add_argument("--intervalo", type=float, default=2.0)
     parser.add_argument(
         "--escenario", choices=["normal", "alarma", "caotico"], default="normal"
@@ -137,14 +157,20 @@ def main():
         help="Cada cuántas lecturas se emite un evento de puerta (0 = nunca).",
     )
     parser.add_argument("--archivo", help="Escribir a un archivo en vez de un pty.")
+    parser.add_argument(
+        "--enlace",
+        default="/tmp/smartegg-serial",
+        help="Ruta fija que apunta al pty, para que SERIAL_PORT no dependa del "
+             "numero que le toque. Vacio para no crearlo.",
+    )
     args = parser.parse_args()
 
     escribir, cerrar, destino = abrir_salida(args)
 
     print(f"Puerto virtual listo: {destino}")
-    print(f"Formato: {args.formato} | Escenario: {args.escenario}")
+    print(f"Escenario: {args.escenario}")
     print("Configure el backend con:")
-    print(f"  SERIAL_PORT={destino}")
+    print(f"  SERIAL_PORT={args.enlace or destino}")
     print("  SERIAL_AUTO_DETECT=false")
     print("Ctrl+C para detener.\n")
 
@@ -158,7 +184,7 @@ def main():
         while True:
             lectura = construir_lectura(t, args.escenario)
             lectura["puerta_abierta"] = 1 if puerta_abierta else 0
-            escribir(formatear(lectura, args.formato))
+            escribir(formatear(lectura))
 
             contador += 1
             t += args.intervalo

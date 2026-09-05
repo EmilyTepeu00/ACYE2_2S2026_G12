@@ -1,8 +1,12 @@
 """
-TODO: cambiar cuando michelle entregue `src/db/`
+Envoltura de la capa de datos para el lector serial.
+
+Existe para que un fallo de la base nunca tumbe el hilo que lee el Arduino:
+cada metodo atrapa la excepcion, la loguea y devuelve None. El lector sigue
+leyendo y publicando por MQTT aunque Mongo este caido.
 """
 
-from src.database import db
+from src.db import db
 from src.logger import get_logger
 
 log = get_logger("serial.persist")

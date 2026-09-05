@@ -36,6 +36,10 @@ probar /api/docs/             200 "Swagger UI"
 probar /api/puerta/resumen    200 "consulta publica de puerta"
 probar /api/perfil            401 "protegido sin token (debe rechazar)"
 probar /grafana/api/health    200 "Grafana"
+probar /                      200 "frontend (SPA)"
+probar /lotes                 200 "ruta interna de la SPA (recarga directa)"
+probar /api/historico/series  200 "serie historica (la consume Grafana)"
+probar /api/historico/diario  200 "resumen diario"
 
 echo
 echo "== WebSocket de MQTT =="

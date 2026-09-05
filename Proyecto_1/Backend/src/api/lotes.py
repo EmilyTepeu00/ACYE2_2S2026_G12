@@ -1,5 +1,5 @@
 from flask import Blueprint, jsonify, request
-from src.database import db
+from src.db import db
 from src.models import LoteHuevo, serialize_doc, serialize_list, to_object_id
 
 lotes_bp = Blueprint("lotes", __name__)

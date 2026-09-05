@@ -55,6 +55,8 @@ tags:
     description: Eventos de apertura y cierre con control de acceso
   - name: Reportes
     description: Generacion de reportes PDF
+  - name: Historico
+    description: Consultas agregadas para dashboards y reportes
   - name: Diagnostico
     description: Estado del serial, del broker y de la base de datos
   - name: Sistema
@@ -879,6 +881,124 @@ paths:
                         retained: { type: boolean }
                         descripcion: { type: string }
 
+  /api/historico/series:
+    get:
+      tags: [Historico]
+      summary: Serie temporal agrupada por intervalos
+      description: >
+        Promedios de temperatura y humedad agrupados en bloques de tiempo, con
+        el minimo y el maximo de cada bloque. La agregacion la hace MongoDB, no
+        el cliente. Si el rango pedido genera mas de 5000 puntos, el intervalo
+        se ensancha solo y el valor aplicado vuelve en la respuesta.
+        Publico: lo consume Grafana.
+      security: []
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date-time }, description: "Inicio del rango. Por defecto, 24 h atras." }
+        - { name: hasta, in: query, schema: { type: string, format: date-time }, description: "Fin del rango. Por defecto, ahora." }
+        - { name: intervalo, in: query, schema: { type: integer, default: 5, minimum: 1, maximum: 1440 }, description: "Minutos por bloque." }
+      responses:
+        "200":
+          description: Serie agregada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SerieTemporal" }
+
+  /api/historico/diario:
+    get:
+      tags: [Historico]
+      summary: Resumen por dia
+      description: >
+        Una fila por dia con promedios, extremos, cuantas lecturas cayeron en
+        alarma y cuantas veces se abrio la puerta. Publico.
+      security: []
+      parameters:
+        - { name: dias, in: query, schema: { type: integer, default: 7, minimum: 1, maximum: 365 } }
+      responses:
+        "200":
+          description: Resumen diario
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dias: { type: integer }
+                  filas: { type: integer }
+                  resumen:
+                    type: array
+                    items: { $ref: "#/components/schemas/ResumenDiario" }
+
+  /api/historico/alarmas:
+    get:
+      tags: [Historico]
+      summary: Conteo de alarmas por tipo
+      description: Cuantas alarmas hubo de cada tipo y cuanto duraron. Publico.
+      security: []
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date-time } }
+        - { name: hasta, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Alarmas agrupadas por tipo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  desde: { type: string, format: date-time }
+                  hasta: { type: string, format: date-time }
+                  total: { type: integer }
+                  por_tipo:
+                    type: array
+                    items: { $ref: "#/components/schemas/AlarmaPorTipo" }
+
+  /api/historico/operadores:
+    get:
+      tags: [Historico]
+      summary: Actividad de puerta por operador
+      description: >
+        Ranking de operadores por cantidad de aperturas, con el saldo de huevos
+        de cada uno. Son totales agregados, no datos personales, asi que es
+        publico; los informes individuales siguen protegidos en /api/perfil.
+      security: []
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date-time } }
+        - { name: hasta, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Actividad por operador
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  desde: { type: string, format: date-time }
+                  hasta: { type: string, format: date-time }
+                  operadores:
+                    type: array
+                    items: { $ref: "#/components/schemas/ActividadOperador" }
+
+  /api/historico/lote/{lote_id}:
+    get:
+      tags: [Historico]
+      summary: Condiciones durante la incubacion de un lote
+      description: >
+        Las lecturas no llevan lote_id (el nodo mide la incubadora, no sabe que
+        lote hay dentro), asi que el cruce se hace por tiempo: la ventana entre
+        la fecha de ingreso del lote y su cierre, o ahora si sigue incubando.
+        Publico.
+      security: []
+      parameters:
+        - { name: lote_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Estadisticas del lote
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EstadisticasLote" }
+        "404":
+          description: Lote no encontrado o sin datos
+
+
 components:
 
   securitySchemes:
@@ -1240,3 +1360,74 @@ components:
         total_alarmas: { type: integer }
         actividad_puerta: { $ref: "#/components/schemas/ResumenPuerta" }
         descarga_pdf: { type: string, example: /api/perfil/reporte.pdf }
+
+    SerieTemporal:
+      type: object
+      properties:
+        desde: { type: string, format: date-time }
+        hasta: { type: string, format: date-time }
+        intervalo_minutos: { type: integer, description: "Intervalo realmente aplicado." }
+        puntos: { type: integer }
+        series:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp: { type: string, format: date-time }
+              temp_prom: { type: number, nullable: true }
+              temp_min: { type: number, nullable: true }
+              temp_max: { type: number, nullable: true }
+              hum_prom: { type: number, nullable: true }
+              hum_min: { type: number, nullable: true }
+              hum_max: { type: number, nullable: true }
+              lecturas: { type: integer }
+              alarmas: { type: integer, description: "Lecturas del bloque con la bandera de alarma." }
+
+    ResumenDiario:
+      type: object
+      properties:
+        dia: { type: string, example: "2026-09-05" }
+        temp_prom: { type: number, nullable: true }
+        temp_min: { type: number, nullable: true }
+        temp_max: { type: number, nullable: true }
+        hum_prom: { type: number, nullable: true }
+        hum_min: { type: number, nullable: true }
+        hum_max: { type: number, nullable: true }
+        lecturas: { type: integer }
+        lecturas_en_alarma: { type: integer }
+        aperturas_puerta: { type: integer }
+
+    AlarmaPorTipo:
+      type: object
+      properties:
+        tipo: { type: string }
+        cantidad: { type: integer }
+        duracion_total_segundos: { type: number }
+        duracion_promedio_segundos: { type: number, nullable: true }
+        activas: { type: integer }
+
+    ActividadOperador:
+      type: object
+      properties:
+        id_operador: { type: string }
+        veces_abierta: { type: integer }
+        veces_cerrada: { type: integer }
+        huevos_ingresados: { type: integer }
+        huevos_retirados: { type: integer }
+
+    EstadisticasLote:
+      type: object
+      properties:
+        lote_id: { type: string }
+        codigo: { type: string, nullable: true }
+        estado: { type: string, nullable: true }
+        desde: { type: string, format: date-time }
+        hasta: { type: string, format: date-time }
+        dias_incubando: { type: number }
+        temp_min: { type: number, nullable: true }
+        temp_max: { type: number, nullable: true }
+        temp_prom: { type: number, nullable: true }
+        hum_min: { type: number, nullable: true }
+        hum_max: { type: number, nullable: true }
+        hum_prom: { type: number, nullable: true }
+        lecturas_totales: { type: integer }

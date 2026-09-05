@@ -48,6 +48,7 @@ class SerialReader:
             "lecturas_validas": 0,
             "lineas_descartadas": 0,
             "eventos_puerta": 0,
+            "accesos_denegados": 0,
             "alarmas_abiertas": 0,
             "alarmas_cerradas": 0,
             "reconexiones": 0,
@@ -212,8 +213,30 @@ class SerialReader:
 
         if mensaje["tipo"] == protocol.TIPO_PUERTA:
             self._procesar_evento_puerta(mensaje["datos"])
+        elif mensaje["tipo"] == protocol.TIPO_ACCESO_DENEGADO:
+            self._procesar_acceso_denegado(mensaje["datos"])
         else:
             self._procesar_lectura(mensaje["datos"])
+
+    def _procesar_acceso_denegado(self, datos: dict):
+        """Tarjeta RFID desconocida: queda el rastro, pero no es una apertura."""
+        evento = {
+            "accion": "denegado",
+            "id_operador": None,
+            "uid": datos.get("uid", "desconocido"),
+            "metodo": "rfid",
+            "autorizado": False,
+            "huevos_delta": 0,
+            "origen": "serial",
+            "node_id": config.NODE_ID,
+        }
+        log.warning("Acceso denegado: tarjeta %s no registrada.", evento["uid"])
+
+        with self._lock:
+            self._stats["accesos_denegados"] += 1
+
+        persistencia.insert_evento_puerta(dict(evento))
+        mqtt_publisher.publicar_evento_puerta(evento)
 
     def _procesar_lectura(self, datos: dict):
         datos = protocol.derivar_actuadores(datos, config.TEMP_MIN, config.TEMP_MAX)
