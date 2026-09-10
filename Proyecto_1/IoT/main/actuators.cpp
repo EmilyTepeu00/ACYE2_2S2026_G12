@@ -9,7 +9,7 @@ const float HUM_CRIT_MAX  = 85.0;
 
 const int SERVO_CENTER_ANGLE    = 90;
 const int SERVO_ROTATION_OFFSET = 45;
-const unsigned long ROTATION_INTERVAL_MS = 120000UL;
+const unsigned long ROTATION_INTERVAL_MS = 10000UL;
 
 static Servo servoBandeja;
 static bool  posicionDerecha = true;
