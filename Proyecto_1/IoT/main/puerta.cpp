@@ -7,6 +7,9 @@
 */
 
 #include "puerta.h"
+
+#if PUERTA_HABILITADA
+
 #include "estado_compartido.h"
 
 #include <SPI.h>
@@ -173,3 +176,5 @@ void puertaActualizar() {
   lector.PICC_HaltA();
   lector.PCD_StopCrypto1();
 }
+
+#endif  // PUERTA_HABILITADA

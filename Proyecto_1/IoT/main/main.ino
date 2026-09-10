@@ -37,7 +37,9 @@ static void TareaControl(void *pvParameters);
 static void TareaServo(void *pvParameters);
 static void TareaLCD(void *pvParameters);
 static void TareaSerial(void *pvParameters);
-static void TareaPuerta(void *pvParameters);   
+#if PUERTA_HABILITADA
+static void TareaPuerta(void *pvParameters);
+#endif
 
 #define STACK_ENTRADAS  224
 #define STACK_SENSORES  512
@@ -61,7 +63,9 @@ void setup() {
     lcd_init();
     actuadoresInit();
     sensors_init();
-    puertaInit();          
+#if PUERTA_HABILITADA
+    puertaInit();
+#endif
 
     if (!estadoInit()) {
         Serial.println(F("ERROR: no se pudo crear el mutex de estado"));
@@ -74,7 +78,9 @@ void setup() {
     crearTarea(TareaServo,    "Servo",    STACK_SERVO,    PRIO_SERVO);
     crearTarea(TareaLCD,      "LCD",      STACK_LCD,      PRIO_LCD);
     crearTarea(TareaSerial,   "Serial",   STACK_SERIAL,   PRIO_SERIAL);
-    crearTarea(TareaPuerta,   "Puerta",   STACK_PUERTA,   PRIO_PUERTA);  
+#if PUERTA_HABILITADA
+    crearTarea(TareaPuerta,   "Puerta",   STACK_PUERTA,   PRIO_PUERTA);
+#endif
 
     Serial.println(F("SmartEgg: iniciando planificador"));
 
@@ -180,6 +186,7 @@ static void TareaLCD(void *pvParameters) {
 }
 
 
+#if PUERTA_HABILITADA
 static void TareaPuerta(void *pvParameters) {
     (void) pvParameters;
 
@@ -191,6 +198,7 @@ static void TareaPuerta(void *pvParameters) {
         vTaskDelayUntil(&ultimaEjecucion, PERIODO_PUERTA);
     }
 }
+#endif  // PUERTA_HABILITADA
 
 
 static void TareaSerial(void *pvParameters) {

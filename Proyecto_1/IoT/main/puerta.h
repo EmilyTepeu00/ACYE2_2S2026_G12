@@ -6,6 +6,10 @@
 #include <Arduino.h>
 #include <Servo.h>
 
+// Puerta/RFID deshabilitada mientras no haya tarjetas MIFARE para probar.
+// Poner en 1 cuando lleguen: no hay nada mas que descomentar.
+#define PUERTA_HABILITADA 1
+
 // Pines. SPI hardware fijo: MISO=50, MOSI=51, SCK=52.
 #define RFID_SS_PIN          53
 #define RFID_RST_PIN         49
