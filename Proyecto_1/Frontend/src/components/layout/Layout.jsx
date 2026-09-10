@@ -26,7 +26,7 @@ export function Layout() {
       <img
         src={logoIcono}
         alt=""
-        className="pointer-events-none fixed bottom-4 right-4 h-16 w-16 opacity-10 select-none"
+        className="pointer-events-none fixed bottom-4 right-4 h-auto w-16 opacity-10 select-none"
       />
     </div>
   );
