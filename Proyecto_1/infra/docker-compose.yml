@@ -99,8 +99,10 @@ services:
     # contenedor Linux: ahi pone SERIAL_ENABLED=false en .env y corre el backend
     # en el anfitrion con `python run.py` apuntando a localhost.
     #
-    # devices:
-    #   - "/dev/ttyUSB0:/dev/ttyUSB0"
+    # ponytail: si SERIAL_ENABLED=false o el dispositivo no existe (Windows,
+    # otra maquina), comenta estas dos lineas o el contenedor no arranca.
+    devices:
+      - "${SERIAL_PORT}:${SERIAL_PORT}"
 
   # -------------------------------------------------------------- Grafana ---
   grafana:
