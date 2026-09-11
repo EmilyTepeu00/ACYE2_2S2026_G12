@@ -38,8 +38,8 @@ const int CERRADURA_ANGULO_DESBLOQUEADA = 90;
    ese operador y todas siguen reportandose como tarjeta_no_registrada.
 --------------------------------------------------------------------------- */
 static const OperadorAutorizado OPERADORES[NUM_OPERADORES] = {
-    {"OP1", {0x00, 0x00, 0x00, 0x00}, 0},
-    {"OP2", {0x00, 0x00, 0x00, 0x00}, 0},
+    {"OP1", {0x59, 0x15, 0x91, 0x29}, 4},
+    {"OP2", {0x61, 0xC0, 0xE7, 0xB0}, 4},
 };
 
 static const char METODO_ACCESO[] = "rfid";
