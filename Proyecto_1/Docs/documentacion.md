@@ -1,5 +1,5 @@
 # SmartEgg — Incubadora Inteligente IoT
-## Práctica 1
+## Proyecto 1
 
 ## Integrantes Grupo #12:
 
@@ -16,19 +16,20 @@
 
 ## 1. Descripción de la Solución
 
-La Facultad de Ciencias Agronómicas de la USAC solicitó el desarrollo de **SmartEgg** que es una incubadora inteligente orientada a pequeños avicultores de la región quienes enfrentan pérdidas de entre el 30% y 40% en sus procesos de incubación por un control impreciso de temperatura y humedad, rotación manual inconsistente de los huevos, ausencia de monitoreo en tiempo real y falta de registros digitales del proceso.
+La Facultad de Ciencias Agronómicas de la USAC solicitó el desarrollo de **SmartEgg**, una incubadora inteligente orientada a pequeños avicultores de la región quienes enfrentan pérdidas de entre el 30% y 40% en sus procesos de incubación por un control impreciso de temperatura y humedad, rotación manual inconsistente de los huevos, ausencia de monitoreo en tiempo real y falta de registros digitales del proceso.
 
-Esta práctica corresponde al **nodo físico** del sistema: el componente embebido que se encarga de sensar el ambiente interno de la incubadora, controlar automáticamente sus actuadores y digitalizar esa información para que pueda ser consultada y almacenada por una plataforma web.
+El nodo físico del sistema es el componente embebido que se encarga de sensar el ambiente interno de la incubadora, controlar automáticamente sus actuadores, gestionar el acceso a la puerta y digitalizar esa información para que pueda ser consultada y almacenada por la plataforma web.
 
 El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 
 - Lee temperatura y humedad mediante un sensor **DHT11**.
 - Activa una fuente de calor cuando la temperatura cae por debajo del rango óptimo (37 °C) y un ventilador cuando la supera (38 °C).
-- Rota automáticamente un servomotor cada 2 minutos (±45° respecto al centro) para simular el volteo periódico de los huevo evitando que el embrión se adhiera a la cáscara.
+- Rota automáticamente un servomotor cada 2 minutos (±45° respecto al centro) para simular el volteo periódico de los huevos, evitando que el embrión se adhiera a la cáscara.
 - Detecta, mediante finales de carrera, cuántos espacios de la bandeja están disponibles para colocar más huevos.
+- Controla el acceso a la puerta de la incubadora mediante un lector RFID y un servomotor dedicado a la cerradura: al pasar la tarjeta autorizada la puerta se destraba, y al pasarla nuevamente (una vez cerrada) se vuelve a trabar.
 - Emite una alarma sonora con un buzzer ante condiciones críticas de temperatura o humedad.
 - Muestra el estado del sistema en tiempo real en una pantalla LCD 16x2 y permite encender/apagar el sistema físicamente mediante un botón.
-- Envía los datos recolectados a la computadora por comunicación serial (UART/USB), donde el backend los recibe, los persiste en una base de datos y los expone mediante una API REST para que se muestren en el frontend web y permita gestionar los lotes de huevos y generar reportes en PDF.
+- Envía los datos recolectados a la computadora por comunicación serial (UART/USB) en formato JSON, donde el backend los recibe, los persiste en una base de datos y los expone mediante una API REST para que se muestren en el frontend web y permita gestionar los lotes de huevos y generar reportes en PDF.
 
 ---
 
@@ -43,7 +44,7 @@ El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 | :--- | :--- |
 | Microcontrolador | Arduino Mega 2560 (ejecuta FreeRTOS para gestionar las tareas concurrentes) |
 | Firmware | C++ sobre Arduino IDE |
-| Librerías de firmware | `Arduino_FreeRTOS.h`, `task.h`, `semphr.h`, `DHT.h` (Adafruit DHT Sensor Library), `Servo.h`, `Wire.h`, `LiquidCrystal_I2C.h` |
+| Librerías de firmware | `Arduino_FreeRTOS.h`, `task.h`, `semphr.h`, `DHT.h` (Adafruit DHT Sensor Library), `Servo.h`, `Wire.h`, `LiquidCrystal_I2C.h`, `SPI.h`, `MFRC522.h` |
 | Backend | Python 3, Flask 3, Flask-CORS |
 | Comunicación con el nodo físico | PySerial (lectura de puerto serial en un hilo dedicado) |
 | Base de datos | MongoDB (vía PyMongo) |
@@ -62,9 +63,11 @@ El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 
 
 ### 4.2. Molde de Huevos Impreso en 3D
-> Pieza impresa en 3D diseñada para sostener los huevos dentro de la incubadora: es un molde circular con 6 orificios distribuidos a su alrededor donde se deben poner los huevos. Este molde va alineado con los 6 finales de carrera de la bandeja, de forma que cada orificio es funcional con los sensores y así al colocar o retirar un huevo de su orificio correspondiente, el final de carrera asociado cambia de estado y el sistema actualiza en tiempo real el conteo de espacios disponibles.
+> Pieza impresa en 3D diseñada para sostener los huevos dentro de la incubadora: es un molde circular con 6 orificios distribuidos a su alrededor donde se deben poner los huevos. Este molde va alineado con los 6 finales de carrera de la bandeja, de forma que cada orificio es funcional con los sensores y así al colocar o retirar un huevo de su orificio correspondiente, el final de carrera asociado cambia de estado y el sistema actualiza en tiempo real el conteo de espacios disponibles. Como tambien se imprimieron bisagras para el cierre y apertura de la puerta de la incubadora.
 ![Captura 4](Images/Impresion1.png)
 ![Captura 5](Images/Impresion2.png)
+![Captura 18](Images/bisagra.png)
+![Captura 19](Images/bisagra2.png)
 
 
 ### 4.3. Prototipo Final
@@ -117,39 +120,80 @@ Pantalla desde la cual se genera y descarga el reporte PDF del día.
 | Buzzer (alarma) | + | Pin digital 6 | Digital (Output) |
 | Botón encendido/apagado | Señal | Pin digital 2 | Digital (Input) |
 | Servomotor (rotación de bandeja) | Señal (PWM) | Pin digital 9 | PWM (Output) |
-| Final de carrera — Espacio 1 | Señal | Pin digital 50 | Digital (Input) |
-| Final de carrera — Espacio 2 | Señal | Pin digital 51 | Digital (Input) |
-| Final de carrera — Espacio 3 | Señal | Pin digital 52 | Digital (Input) |
-| Final de carrera — Espacio 4 | Señal | Pin digital 53 | Digital (Input) |
+| Final de carrera — Espacio 1 | Señal | Pin digital 44 | Digital (Input) |
+| Final de carrera — Espacio 2 | Señal | Pin digital 45 | Digital (Input) |
+| Final de carrera — Espacio 3 | Señal | Pin digital 46 | Digital (Input) |
+| Final de carrera — Espacio 4 | Señal | Pin digital 47 | Digital (Input) |
 | Final de carrera — Espacio 5 | Señal | Pin digital 11 | Digital (Input) |
 | Final de carrera — Espacio 6 | Señal | Pin digital 12 | Digital (Input) |
 | Pantalla LCD 16x2 (módulo I2C) | SDA / SCL | Bus I2C (dirección `0x27`) | I2C (Output) |
+| Módulo RFID MFRC-522 — SS/SDA | SDA | Pin digital 53 | SPI (Output, chip select) |
+| Módulo RFID MFRC-522 — RST | RST | Pin digital 49 | Digital (Output) |
+| Módulo RFID MFRC-522 — SCK/MOSI/MISO | SCK / MOSI / MISO | Pines 52 / 51 / 50 | SPI de hardware (fijo en el Mega) |
+| Servomotor de la cerradura | Señal (PWM) | Pin digital 10 | PWM (Output) |
 
 ---
 
-## 7. Diagrama de Arquitectura de Software
+## 7. Control de Acceso a la Puerta
+
+Para que solo personal autorizado pueda abrir y cerrar la incubadora, el acceso se controla mediante una tarjeta RFID en lugar de un cerrojo manual.
+
+**Hardware:**
+* Lector RFID **MFRC-522** (13.56 MHz), conectado por SPI de hardware (pines 50/51/52 fijos en el Mega) más SS en el pin 53 y RST en el pin 49.
+* Servomotor dedicado a la cerradura (pin 10, independiente del servomotor de rotación de la bandeja).
+* Alimentación del módulo RFID desde el pin 3.3V del Mega, con conversor de nivel lógico en las líneas SCK/MOSI/SDA/RST (el módulo no tolera 5V).
+
+**Lógica de funcionamiento:**
+
+1. Cerradura inicia **trabada** (servo en 0°).
+2. Se pasa la tarjeta autorizada - el servo sube a 90° (**destrabada**) - se registra `espacios_libres` en ese momento - se emite el evento `"abrir"`.
+3. Se abre/cierra la puerta manualmente las veces que sea necesario para ingresar o retirar huevos.
+4. Se pasa la misma tarjeta otra vez - el servo baja a 0° (**trabada**) - se calcula `huevos_delta` comparando `espacios_libres` contra el paso 2 - se emite el evento `"cerrar"`.
+5. Si la tarjeta leída no coincide con la registrada, se emite `"tarjeta_no_registrada"` con su UID, para poder darla de alta en el firmware.
+
+---
+
+## 8. Diagrama de Arquitectura de Software
 
 > Diagrama de bloques que muestra el flujo de datos desde el firmware, pasando por el backend, hasta la base de datos y el cliente web.
 
 ![Captura 14](Images/DiagramaDeArquitectura.png)
 
+```mermaid
+flowchart TD
+    subgraph NodoFisico["Nodo Físico"]
+        SENS["Sensores / Actuadores<br/>DHT11, relés, servos, buzzer, RFID"]
+        MCU["Microcontrolador<br/>Arduino Mega 2560 + FreeRTOS"]
+        SENS --> MCU
+    end
+
+    MCU -- "Serial UART/USB<br/>JSON por línea" --> BACK["Backend<br/>API REST + Cliente MQTT"]
+    BACK -- "Query/Persistencia" --> DB[("Base de Datos")]
+    BACK <-- "Request/Response" --> FRONT["Frontend Web"]
+    BACK -- "Publish" --> BROKER["Broker MQTT"]
+    BROKER -- "Subscribe" --> GRAF["Grafana"]
+    BROKER -- "Subscribe (alarmas,<br/>WebSocket)" --> FRONT
+    DB -- "Queries históricas" --> GRAF
+```
+
 **Flujo general de datos:**
 
-1. El **firmware** (Arduino, C++) lee sensores y controla los actuadores en un ciclo continuo, y cada segundo imprime por el puerto serial el estado actual del sistema (temperatura, humedad, estado del sistema, alarma y espacios libres).
-2. El **backend** (Flask) mantiene un hilo dedicado `SerialReader` que escucha el puerto serial de forma continua e interpreta cada línea mediante una expresión regular y la convierte en un objeto `LecturaSensor`.
-3. Cada lectura válida se guarda en **MongoDB** (colección `lecturas`) y, si representa una transición a estado de alarma, se registra en la colección `alarmas`.
-4. El backend expone esta información mediante una **API REST** y un endpoint de **Server-Sent Events (SSE)** para actualizaciones en tiempo real, además de un endpoint para generar reportes en **PDF**.
-5. El **frontend** (React) consume el stream en tiempo real para el Dashboard, consulta el historial y las alarmas mediante REST, y permite gestionar los lotes de huevos y descargar los reportes.
+1. El **firmware** (Arduino, C++) lee sensores, controla los actuadores y el acceso a la puerta en un ciclo continuo, y cada segundo imprime por el puerto serial una línea JSON con el estado actual del sistema (temperatura, humedad, estado del sistema, alarma, espacios libres, estado de la puerta) y, cuando corresponde, una línea adicional con el evento de puerta.
+2. El **backend** (Flask) mantiene un hilo dedicado `SerialReader` que escucha el puerto serial de forma continua e interpreta cada línea JSON.
+3. Cada lectura válida se guarda en la **base de datos** (colección/tabla `lecturas`) y, si representa una transición a estado de alarma, se registra en `alarmas`; los eventos de puerta se registran junto con el operador, el método de acceso y los huevos ingresados/retirados.
+4. El backend expone esta información mediante una **API REST**, publica la telemetría y los eventos hacia un **broker MQTT**, y ofrece un endpoint para generar reportes en **PDF**.
+5. El **frontend** (React) consume los datos en tiempo real para el Dashboard, se suscribe al broker para recibir alarmas sin recargar la página, consulta el historial mediante REST, y permite gestionar los lotes de huevos y descargar los reportes.
+6. **Grafana** se conecta tanto al broker (paneles en tiempo real) como a la base de datos (paneles de analítica histórica).
 
 ---
 
-## 8. Multitarea con FreeRTOS
+## 9. Multitarea con FreeRTOS
 
 ### Explicación de la Implementación
 
-Para esta práctica se optó por **FreeRTOS** (`Arduino_FreeRTOS.h`), el firmware crea **6 tareas** en `setup()` mediante `xTaskCreate()`, cada una con su propio periodo fijo (controlado con `vTaskDelayUntil()`, que evita el desfase acumulado tipico de usar `delay()`) y su propia prioridad, de forma que las tareas más sensibles al tiempo (entradas digitales y servomotor) se ejecutan con mayor frecuencia y prioridad que las tareas de reporte (LCD, serial).
+Para este sistema se optó por **FreeRTOS** (`Arduino_FreeRTOS.h`), el firmware crea **7 tareas** en `setup()` mediante `xTaskCreate()`, cada una con su propio periodo fijo (controlado con `vTaskDelayUntil()`, que evita el desfase acumulado tipico de usar `delay()`) y su propia prioridad, de forma que las tareas más sensibles al tiempo (entradas digitales, servomotor y puerta) se ejecutan con mayor frecuencia y prioridad que las tareas de reporte (LCD, serial).
 
-Ya que varias tareas necesitan leer y escribir el mismo estado del sistema (temperatura, humedad, si está encendido, si hay alarma, espacios libres), se centralizó ese estado en un módulo aparte (`estado_compartido.h/cpp`) protegido por un **mutex** (`xSemaphoreCreateMutex`). Cada acceso de lectura o escritura toma el mutex (`xSemaphoreTake`) antes de tocar la estructura y lo libera (`xSemaphoreGive`) justo después, evitando condiciones de carrera entre tareas que corren de forma concurrente.
+Ya que varias tareas necesitan leer y escribir el mismo estado del sistema (temperatura, humedad, si está encendido, si hay alarma, espacios libres, estado de la puerta), se centralizó ese estado en un módulo aparte (`estado_compartido.h/cpp`) protegido por un **mutex** (`xSemaphoreCreateMutex`). Cada acceso de lectura o escritura toma el mutex (`xSemaphoreTake`) antes de tocar la estructura y lo libera (`xSemaphoreGive`) justo después, evitando condiciones de carrera entre tareas que corren de forma concurrente.
 
 ![Captura 15](Images/AutomatizacionFreeRTOS.png)
 
@@ -160,9 +204,10 @@ Ya que varias tareas necesitan leer y escribir el mismo estado del sistema (temp
 | `TareaEntradas` | `tskIDLE_PRIORITY + 3` (alta) | 20 ms | Sondea el botón de encendido/apagado y los 6 finales de carrera; actualiza el estado compartido |
 | `TareaServo` | `tskIDLE_PRIORITY + 2` | 15 ms | Avanza el servomotor 1° hacia su ángulo objetivo (movimiento suave) y evalúa si toca alternar de posición (cada 2 minutos) |
 | `TareaControl` | `tskIDLE_PRIORITY + 2` | 250 ms | Evalúa los umbrales de temperatura/humedad y controla los relés (calefacción/ventilador) y la alarma, apaga todo si el sistema está en OFF |
+| `TareaPuerta` | `tskIDLE_PRIORITY + 2` | 20 ms | Avanza el servomotor de la cerradura de forma no bloqueante y revisa si hay una tarjeta RFID nueva sobre el lector, para trabar/destrabar y notificar el evento correspondiente |
 | `TareaSensores` | `tskIDLE_PRIORITY + 1` | 2000 ms | Lee el sensor DHT11 y actualiza el estado compartido |
 | `TareaLCD` | `tskIDLE_PRIORITY + 1` | 500 ms | Refresca la pantalla LCD con el estado actual del sistema |
-| `TareaSerial` | `tskIDLE_PRIORITY + 1` | 1000 ms | Envía por el puerto serial la línea con temperatura, humedad, estado, alarma y espacios libres |
+| `TareaSerial` | `tskIDLE_PRIORITY + 1` | 1000 ms | Envía por el puerto serial la línea JSON con la telemetría y, si corresponde, la línea del evento de puerta |
 
 ### Snippet de Código
 
@@ -174,6 +219,7 @@ crearTarea(TareaControl,  "Control",  STACK_CONTROL,  PRIO_CONTROL);
 crearTarea(TareaServo,    "Servo",    STACK_SERVO,    PRIO_SERVO);
 crearTarea(TareaLCD,      "LCD",      STACK_LCD,      PRIO_LCD);
 crearTarea(TareaSerial,   "Serial",   STACK_SERIAL,   PRIO_SERIAL);
+crearTarea(TareaPuerta,   "Puerta",   STACK_PUERTA,   PRIO_PUERTA);
 
 vTaskStartScheduler();
 
@@ -201,22 +247,48 @@ void estadoSetLectura(const LecturaSensor &lectura) {
 
 ---
 
-## 9. API Contracts
+## 10. API Contracts
 
-### 9.1. Protocolo Serial (Firmware → Backend)
+### 10.1. Protocolo Serial (Firmware → Backend)
 
 * **Puerto:** configurable `SERIAL_PORT`, con autodetección opcional si el puerto configurado no está disponible.
 * **Velocidad:** 9600 baudios.
-* **Frecuencia de envío:** 1 línea por segundo.
-* **Formato de línea (texto plano):**
+* **Frecuencia de envío:** 1 línea de telemetría por segundo, más una línea adicional de evento cuando corresponde (ver abajo).
 
+**Línea de telemetría (cada segundo):**
+
+```json
+{"temperatura":37.5,"humedad":55.0,"sistema_encendido":1,"alarma":0,"espacios_libres":4,"puerta_abierta":0,"id_operador_actual":null}
 ```
-Temperatura: 37.50, Humedad: 55.00, Sistema Encendido: 1, Alarma: 0, Espacios Libres: 4
+
+| Campo | Tipo | Descripción |
+| :--- | :--- | :--- |
+| `temperatura` | float | Última lectura de temperatura (°C) |
+| `humedad` | float | Última lectura de humedad relativa (%) |
+| `sistema_encendido` | 0/1 | Estado del botón físico de encendido/apagado |
+| `alarma` | 0/1 | Si hay una condición crítica activa |
+| `espacios_libres` | int | Espacios de la bandeja sin huevo (0-6) |
+| `puerta_abierta` | 0/1 | Estado actual de la cerradura: 1 = destrabada, 0 = trabada |
+| `id_operador_actual` | string \| null | Operador que destrabó la puerta actualmente, o `null` si está trabada |
+
+**Línea de evento (solo cuando ocurre, inmediatamente después de la telemetría del mismo ciclo):**
+
+```json
+{"evento":"puerta","accion":"abrir","id_operador":"OP1","metodo":"rfid"}
+{"evento":"puerta","accion":"cerrar","id_operador":"OP1","metodo":"rfid","huevos_delta":-2}
+{"evento":"tarjeta_no_registrada","uid":"04A35B2C"}
 ```
 
-El backend interpreta esta línea mediante una expresión regular y la transforma en un documento JSON antes de persistirla.
+| Campo | Descripción |
+| :--- | :--- |
+| `evento` | `"puerta"` (acción sobre la cerradura) o `"tarjeta_no_registrada"` (tarjeta leída que no coincide con la registrada) |
+| `accion` | `"abrir"` (primera pasada de tarjeta, destraba) o `"cerrar"` (segunda pasada, traba) — solo si `evento == "puerta"` |
+| `id_operador` | Identificador de la tarjeta que generó el evento |
+| `metodo` | Método de acceso usado, `"rfid"` |
+| `huevos_delta` | Solo en `accion == "cerrar"`. Positivo = se ocuparon más espacios (huevos ingresados); negativo = se liberaron espacios (huevos retirados). Se calcula comparando `espacios_libres` al destrabar vs. al volver a trabar |
+| `uid` | Solo en `evento == "tarjeta_no_registrada"`. UID de la tarjeta leída en hexadecimal, para poder registrarla en el firmware |
 
-### 9.2. API REST (Backend)
+### 10.2. API REST (Backend)
 
 **URL base:** `http://localhost:5000` (configurable mediante `FLASK_HOST` / `FLASK_PORT`)
 
@@ -242,6 +314,37 @@ El backend interpreta esta línea mediante una expresión regular y la transform
   "timestamp": "2026-08-14T15:32:10.512000+00:00"
 }
 ```
+
+#### Autenticación y Operadores
+
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/login` | Autentica a un usuario (administrador u operador) y devuelve un token junto con su rol |
+| `GET` | `/api/operadores` | Lista los operadores registrados (solo administrador) |
+| `POST` | `/api/operadores` | Registra un nuevo operador (nombre, id, edad, género) |
+| `GET` | `/api/operadores/<id>/eventos` | Devuelve los eventos de puerta y diagnósticos asociados a un operador específico |
+
+**Cuerpo de la petición — `POST /api/auth/login`**
+```json
+{
+  "usuario": "admin",
+  "password": "********"
+}
+```
+
+**Respuesta exitosa**
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIs...",
+  "rol": "administrador"
+}
+```
+
+#### Eventos de Puerta
+
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/api/puerta/eventos?limit=50` | Devuelve el historial de aperturas/cierres de la puerta, con operador, método de acceso y huevos ingresados/retirados |
 
 #### Lotes de Huevos
 
@@ -291,89 +394,268 @@ El backend interpreta esta línea mediante una expresión regular y la transform
 
 ---
 
-## 10. Fotografías del Prototipo Físico Operando
+## 11. Broker MQTT
+
+> El broker MQTT centraliza la distribución de la telemetría y los eventos en tiempo real hacia Grafana y el frontend, evitando que estos deban consultar constantemente al backend.
+
+Se utiliza **Mosquitto** como broker, con dos listeners configurados:
+- Puerto **1883** para conexiones MQTT estándar (backend, Grafana).
+- Puerto **9001** con soporte WebSocket, necesario para que el frontend se suscriba directamente desde el navegador.
+
+### 11.1. Jerarquía de Topics
+
+| Topic | Publicador | Suscriptor(es) | QoS | Retained | Descripción |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `smartegg/{id}/sensores/temperatura` | Backend | Grafana | 0 | No | Última lectura de temperatura |
+| `smartegg/{id}/sensores/humedad` | Backend | Grafana | 0 | No | Última lectura de humedad |
+| `smartegg/{id}/actuadores/estado` | Backend | Grafana, Frontend | 0 | Sí | Estado de calefacción, ventilación y rotación |
+| `smartegg/{id}/puerta/evento` | Backend | Frontend | 1 | No | Eventos de apertura/cierre de la puerta (operador, método, huevos_delta) |
+| `smartegg/{id}/alarmas/critica` | Backend | Frontend | 1 | Sí | Alarma ante condición crítica de temperatura/humedad |
+| `smartegg/{id}/status` | Backend (LWT) | Frontend, Grafana | 1 | Sí | Disponibilidad del nodo (`online` / `offline`) |
+
+El `{id}` identifica el nodo físico, lo que permite escalar el diseño a múltiples incubadoras sin cambiar la estructura de los topics.
+
+**Formato del payload** (JSON, común a los topics de telemetría):
+```json
+{
+  "temperatura": 37.5,
+  "humedad": 55.0,
+  "timestamp": "2026-08-14T15:32:10.512000+00:00"
+}
+```
+
+### 11.2. Last Will and Testament
+
+El backend se conecta al broker declarando un mensaje LWT sobre `smartegg/{id}/status` con el payload `"offline"`. Si la conexión se pierde de forma inesperada (caída del proceso, corte del puerto serial, etc.), el broker publica automáticamente ese mensaje, permitiendo que Grafana y el frontend detecten la desconexión sin depender de un timeout manual. Al conectarse correctamente, el backend publica `"online"` como mensaje retained en el mismo topic.
+
+### 11.3. Manejo de Errores y Reconexión
+
+Tanto la lectura serial como la conexión al broker cuentan con lógica de reintento: si el puerto serial se desconecta, se intenta reabrir cada pocos segundos sin detener el proceso; si la conexión MQTT se cae, el cliente reintenta la conexión automáticamente y vuelve a publicar el último estado retenido una vez reconectado. Estos eventos quedan registrados en el log del backend.
+
+
+---
+
+## 12. Base de Datos
+
+> Conserva el historial completo de lecturas, alarmas, lotes de huevos, operadores y eventos de puerta, y es la fuente de los paneles de analítica histórica en Grafana.
+
+### 12.1. Modelo Entidad-Relación
+
+```mermaid
+erDiagram
+    OPERADORES ||--o{ APERTURAS_PUERTA : "abre y cierra"
+    USUARIOS   }o--|| OPERADORES       : "id_operador"
+    LOTES      ||--o{ LECTURAS         : "por ventana de tiempo"
+    LECTURAS   ||--o{ ALARMAS          : "dispara"
+
+    OPERADORES {
+        ObjectId _id PK
+        string   id_operador UK "OP1, OP2"
+        string   nombre
+        string   uid_rfid "UID de la tarjeta"
+        bool     activo
+        datetime fecha_registro
+    }
+
+    USUARIOS {
+        ObjectId _id PK
+        string   username UK
+        string   password_hash "werkzeug (pbkdf2)"
+        string   rol "administrador, operador_1, operador_2"
+        string   id_operador FK "null para el admin"
+        bool     activo
+        datetime fecha_creacion
+    }
+
+    LECTURAS {
+        ObjectId _id PK
+        datetime timestamp "indexado desc"
+        float    temperatura "C"
+        float    humedad "porcentaje"
+        bool     sistema_encendido
+        bool     alarma
+        int      espacios_libres "0-6"
+        bool     calefaccion
+        bool     ventilacion
+        bool     rotacion
+        bool     puerta_abierta
+        string   node_id
+    }
+
+    ALARMAS {
+        ObjectId _id PK
+        datetime inicio "indexado desc"
+        datetime fin "null mientras este activa"
+        float    duracion_segundos "null mientras este activa"
+        bool     activa "indexado"
+        string   tipo
+        string   severidad
+        string   mensaje
+        float    temperatura
+        float    humedad
+        string   mensaje_resolucion
+        string   node_id
+    }
+
+    APERTURAS_PUERTA {
+        ObjectId _id PK
+        datetime timestamp "indexado desc"
+        string   id_operador FK "indexado"
+        string   accion "abrir, cerrar"
+        string   metodo "rfid, huella, llave"
+        int      huevos_delta "positivo entran, negativo salen"
+        int      espacios_libres
+        string   node_id
+    }
+
+    LOTES {
+        ObjectId _id PK
+        string   codigo
+        string   nombre_lote
+        int      cantidad_huevos
+        string   raza
+        string   responsable
+        string   observaciones
+        string   estado "incubando, eclosionado, descartado"
+        datetime fecha_ingreso "indexado desc"
+        datetime fecha_eclosion
+    }
+```
+**Entidades principales:**
+
+| Entidad | Descripción |
+| :--- | :--- |
+| `lecturas` | Historial de temperatura, humedad y espacios disponibles, con marca de tiempo |
+| `alarmas` | Registro de condiciones críticas: tipo, severidad, timestamp de inicio y de resolución |
+| `lotes_huevos` | Ficha de identificación del lote/huevo ingresado, fecha de ingreso y nodo asociado |
+| `operadores` | Nombre, identificador, edad y género de cada operador autorizado |
+| `aperturas_puerta` | Día, hora, operador, tipo de acción (abrir/cerrar), método de acceso y huevos ingresados/retirados |
+
+### 12.2. Consultas Históricas
+
+Sobre estas tablas se construyen las consultas que alimentan los paneles históricos de Grafana:
+- Mínimo, máximo y promedio de temperatura/humedad por rango de tiempo (última hora, 24 horas, última semana).
+- Tendencia de temperatura y humedad a lo largo del tiempo.
+- Duración de cada alarma (diferencia entre el timestamp de inicio y el de resolución).
+- Cantidad de veces que se abrió y se cerró la puerta, agrupado por operador y por día.
+
+---
+
+## 13. Autenticación y Perfiles de Usuario
+
+> El frontend distingue entre un perfil de **administrador** y los perfiles de **Operador 1** y **Operador 2**, de forma que cada operador consulta únicamente su propia actividad y el administrador tiene visibilidad completa del sistema.
+
+- **Administrador:** acceso a todas las vistas descritas en la sección 5 (Dashboard, Historial, Alarmas, Lotes, Reportes), sin restricciones.
+- **Operador 1 / Operador 2:** acceso a un perfil propio donde consulta únicamente los eventos de puerta y diagnósticos asociados a su tarjeta RFID (`id_operador`), además de las vistas generales de Dashboard e Historial.
+
+El inicio de sesión valida las credenciales contra el backend (`POST /api/auth/login`) y determina qué rutas y datos se muestran según el rol devuelto. La interfaz es responsiva y se adapta correctamente a dispositivos móviles y tablets.
+
+![Captura 24](Images/sesion.png)
+
+---
+
+## 14. Grafana: Monitoreo en Tiempo Real y Analítica Histórica
+
+Grafana centraliza la observabilidad del sistema combinando dos fuentes de datos claramente diferenciadas.
+
+### 14.1. Paneles en Tiempo Real (fuente: broker MQTT)
+- Temperatura y humedad actuales, actualizadas en vivo conforme se publican en el broker.
+- Estado actual de los actuadores (calefacción, ventilación, rotación).
+- Indicador de disponibilidad del nodo (online/offline), basado en el topic `smartegg/{id}/status`.
+
+![Captura 20](Images/grafana.png)
+![Captura 21](Images/grafana2.png)
+
+
+### 14.2. Paneles Históricos (fuente: base de datos)
+- Tendencia de temperatura y humedad en rangos de tiempo seleccionables.
+- Mínimo, máximo y promedio de temperatura/humedad por lote registrado.
+- Historial de alarmas, incluyendo la duración de cada condición crítica.
+- Cantidad de veces que se abrió y se cerró la puerta.
+
+---
+
+## 15. Orquestación con Docker
+
+Toda la plataforma se levanta mediante un único **`docker-compose.yml`**, con al menos los siguientes servicios:
+
+| Servicio | Descripción |
+| :--- | :--- |
+| `broker` | Mosquitto, exponiendo los puertos 1883 (MQTT) y 9001 (WebSocket) |
+| `backend` | API REST + cliente MQTT + lector serial |
+| `db` | Base de datos, con un volumen para persistir los datos entre reinicios |
+| `grafana` | Dashboards, con un volumen para conservar la configuración y los paneles provisionados |
+
+Cada servicio corre en su propio contenedor, comunicándose a través de una red Docker definida en el mismo compose. Las credenciales, puertos y URLs de conexión entre servicios se externalizan mediante variables de entorno en un archivo `.env`, a partir de la plantilla `.env.example` del repositorio.
+
+Para levantar toda la plataforma:
+```bash
+docker compose up -d
+```
+
+## 16. HTTP vs. MQTT en IoT
+
+### 16.1. Modelo de comunicación HTTP
+
+HTTP sigue un modelo **petición/respuesta**: el cliente abre una conexión, envía una solicitud (por ejemplo, un `POST` con una lectura de sensor) y espera una respuesta del servidor antes de continuar. En un sistema IoT que solo usara HTTP, el patrón típico sería que el dispositivo (o un gateway) haga peticiones periódicas —por ejemplo, un `POST /lecturas` cada cierto intervalo— o que el cliente consulte activamente el estado más reciente mediante *polling* (`GET` repetido cada pocos segundos).
+
+**Optimizaciones de HTTP para contextos IoT:**
+
+* **Keep-Alive:** reutiliza la misma conexión TCP para varias peticiones, evitando el costo de abrir y cerrar el handshake TCP/TLS en cada envío.
+* **Compresión de payloads** (gzip/Brotli): reduce el tamaño de los datos transmitidos, relevante en redes de bajo ancho de banda.
+* **HTTP/2 (multiplexado):** permite enviar varias peticiones y respuestas sobre una sola conexión de forma concurrente, reduciendo la latencia frente a HTTP/1.1.
+* **Caching:** cabeceras como `ETag` o `Cache-Control` evitan retransmitir datos que no cambiaron.
+* **Batching (agrupación de lecturas):** en vez de una petición por cada lectura, el dispositivo agrupa varias lecturas y las envía en un solo `POST`, reduciendo el overhead de cabeceras por dato útil transmitido.
+* **CoAP:** protocolo derivado, diseñado específicamente para dispositivos restringidos (poca memoria, energía limitada). Usa UDP en vez de TCP, cabeceras binarias mucho más compactas que HTTP, y opcionalmente soporta un modo *observe* que se asemeja a una suscripción, acercándose al comportamiento de MQTT sin dejar el modelo petición/respuesta.
+
+### 16.2. Modelo de comunicación MQTT
+
+MQTT es un protocolo **publish/subscribe**: los dispositivos no se conocen entre sí directamente, sino que se comunican a través de un intermediario llamado **broker**.
+
+* **Broker:** proceso central que recibe todos los mensajes publicados y los redistribuye a quienes estén suscritos al topic correspondiente.
+* **Topics:** cadenas jerárquicas (por ejemplo `smartegg/{id}/sensores/temperatura`) que identifican de qué trata cada mensaje; un cliente se suscribe a un topic (o a un patrón con comodines) para recibir solo lo que le interesa.
+* **QoS (Quality of Service):** nivel de garantía de entrega por mensaje.
+  * QoS 0: como máximo una vez (sin confirmación, se puede perder).
+  * QoS 1: al menos una vez (se reintenta hasta recibir confirmación, puede duplicarse).
+  * QoS 2: exactamente una vez (mayor garantía, mayor costo en handshakes).
+* **Retained messages:** el broker conserva el último mensaje publicado en un topic y lo entrega inmediatamente a cualquier cliente que se suscriba después, sin que el publicador tenga que reenviarlo.
+* **Last Will and Testament (LWT):** mensaje que el cliente define al conectarse, y que el broker publica automáticamente en su nombre si la conexión se pierde de forma inesperada (por ejemplo, para marcar un nodo como `offline`).
+
+### 16.3. Tabla comparativa
+
+| Criterio | HTTP | MQTT |
+| :--- | :--- | :--- |
+| Modelo de comunicación | Petición/respuesta (cliente inicia siempre) | Publish/subscribe, mediado por un broker |
+| Overhead de cabeceras | Alto por petición (cabeceras de texto, cookies, etc.), mitigable con HTTP/2 | Muy bajo (cabecera fija de 2 bytes + variable corta) |
+| Consumo de energía/ancho de banda | Mayor, sobre todo con *polling* frecuente (conexiones repetidas) | Menor, ideal para mensajes pequeños y frecuentes sobre una conexión persistente |
+| Comportamiento ante desconexiones | El cliente debe reintentar manualmente cada petición fallida | El broker detecta la desconexión y puede notificarla vía LWT; los mensajes QoS 1/2 se pueden reentregar al reconectar |
+| Notificación en tiempo real | Requiere *polling* o mecanismos adicionales (SSE, WebSockets) | Nativa: el suscriptor recibe el mensaje apenas se publica |
+| Escalabilidad ante múltiples dispositivos | Cada dispositivo necesita su propio ciclo de peticiones; el servidor debe atenderlas todas | El broker centraliza la distribución; agregar dispositivos solo implica nuevos topics, sin que el publicador conozca a los suscriptores |
+
+### 16.4. Justificación de la elección en este proyecto
+
+Este proyecto usa **MQTT para la telemetría en tiempo real** (temperatura, humedad, estado de actuadores, alarmas, eventos de puerta) porque ese tráfico es exactamente el caso de uso para el que MQTT fue diseñado: mensajes pequeños y frecuentes, con múltiples interesados (Grafana y el frontend) que necesitan enterarse sin tener que preguntar constantemente, y con QoS 1 y retained messages para no perder alarmas críticas ni el último estado conocido del nodo.
+
+En cambio, se usa **REST/HTTP para las operaciones bajo demanda del frontend** (CRUD de lotes y huevos, CRUD de operadores, consultas puntuales del historial, generación de reportes) porque son acciones iniciadas explícitamente por un usuario, de baja frecuencia, donde el modelo petición/respuesta con verbos y códigos de estado HTTP es más natural y sencillo de depurar que forzar esas operaciones a través de topics MQTT.
+
+---
+
+## 17. Fotografías del Prototipo Físico Operando
 
 > Registro de evidencias fotográficas del prototipo ensamblado y operando bajo condiciones reales de prueba.
 
-### 10.1. Dispositivo Encendido y Conectado
+### 17.1. Dispositivo Encendido y Conectado
 ![Captura 16](Images/Dashboard.png)
+![Captura 22](Images/muestra.png)
 
-### 10.2. Generación de Reportes
+
+### 17.2. Generación de Reportes
 ![Captura 17](Images/ReporteGenerado.png)
 
 ---
 
-## 11. Historial de Commits en GitHub
+## 18. Historial de Commits en GitHub
 
 > Captura de pantalla del listado/grafo de commits del repositorio en GitHub.
 ![Captura 17](Images/Commits.png)
-
----
-
-## 12. Manual de Usuario
-
-### 12.1. Requisitos Previos
-
-* Arduino Mega 2560 con el firmware de SmartEgg cargado
-* Cable USB para la conexión serial entre el Arduino y la computadora
-* Python 3.10+ instalado (para el backend)
-* Node.js 18+ instalado (para el frontend)
-* Una instancia de MongoDB disponible (local o remota)
-
-### 12.2. Puesta en Marcha del Hardware
-
-1. Verifique que todos los componentes estén conectados según la tabla de pines de la sección 6
-2. Conecte el Arduino a la computadora mediante el cable USB
-3. El sistema arranca **encendido** por defecto y muestra en la pantalla LCD la rotación de tres vistas: temperatura/humedad, estado del sistema/alarma y espacios de huevos disponibles
-4. Use el botón físico para alternar entre encendido y apagado del sistema, en modo apagado todos los actuadores se desactivan y la pantalla indica "Modo Standby"
-
-### 12.3. Iniciar el Backend
-
-1. Ingrese a la carpeta `Backend/` e instale las dependencias:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Cree un archivo `.env` a partir de `.env.example` y configure al menos:
-   * `SERIAL_PORT` (por ejemplo `COM3` en Windows o `/dev/ttyACM0` en Linux/Mac)
-   * `MONGO_URI` y `MONGO_DB_NAME`
-   * `TEMP_MIN`, `TEMP_MAX`, `HUM_MIN`, `HUM_MAX` (deben coincidir con los umbrales del firmware)
-3. Ejecute el servidor:
-   ```bash
-   python run.py
-   ```
-4. El backend intentará conectarse automáticamente al puerto serial configurado y, si no lo encuentra, intentará autodetectar el primer puerto disponible.
-
-### 12.4. Iniciar el Frontend
-
-1. Ingrese a la carpeta `Frontend/` e instale las dependencias:
-   ```bash
-   npm install
-   ```
-2. Cree un archivo `.env` a partir de `.env.example` y configure `VITE_API_BASE_URL` apuntando al backend (por ejemplo `http://localhost:5000`)
-3. Ejecute el entorno de desarrollo:
-   ```bash
-   npm run dev
-   ```
-
-### 12.5. Uso de la Interfaz Web
-
-1. Ingrese a la aplicación desde el navegador
-2. En al **Dashboard** y consulte en tiempo real la temperatura, humedad, estado del sistema, espacios libres y la hora de la última lectura recibida
-3. Ante una condición crítica el sistema mostrará un aviso visual de alarma en el Dashboard
-4. En **Historial**, consulte las lecturas anteriores de temperatura y humedad
-5. En **Alarmas** consulte el registro de alarmas generadas
-6. En **Lotes** registre la ficha de identificación de los huevos ingresados (código, nombre, cantidad, raza, responsable, estado y observaciones), y edítela o elimínela según sea necesario
-7. En **Reportes** genere y descargue el reporte PDF del día con el resumen de lotes, temperaturas máximas/mínimas y alarmas registradas
-
-### 12.6. Diagnóstico y Solución de Problemas
-
-| Síntoma | Causa Posible | Solución Sugerida |
-| :--- | :--- | :--- |
-| El Arduino no enciende | Cable USB defectuoso o alimentación insuficiente | Reemplace el cable o pruebe con otro puerto/fuente |
-| El sensor no reporta lecturas válidas | Falso contacto en el cableado del DHT11 o pin incorrecto | Verifique la conexión al pin digital 4 y la alimentación del sensor |
-| El Dashboard no muestra datos | El backend no logró conectarse al puerto serial | Revise `/api/sensores/estado`, verifique `SERIAL_PORT` en el `.env` y que ningún otro programa (como el Monitor Serial del Arduino IDE) tenga el puerto abierto |
-| Los datos no se actualizan en tiempo real | Falla en el stream SSE o el backend no está corriendo | Revise la consola del backend y confirme que el endpoint `/api/sensores/stream` responde |
-| No se puede guardar información | MongoDB no está disponible o `MONGO_URI` es incorrecto | Verifique que el servicio de MongoDB esté activo y la cadena de conexión sea correcta |
-| El reporte PDF no se descarga | Error al generar el PDF o no hay datos del día | Revise los logs del backend, el reporte se genera igualmente indicando "sin datos" si no hay lecturas/alarmas/lotes registrados aún |
-
----
+![Captura 23](Images/Commits2.png)
