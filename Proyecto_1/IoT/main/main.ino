@@ -26,7 +26,7 @@ static const TickType_t PERIODO_PUERTA   = MS_A_TICKS(20);
 #define PRIO_ENTRADAS   (tskIDLE_PRIORITY + 3)
 #define PRIO_SERVO      (tskIDLE_PRIORITY + 2)
 #define PRIO_CONTROL    (tskIDLE_PRIORITY + 2)
-#define PRIO_PUERTA     (tskIDLE_PRIORITY + 2)   
+#define PRIO_PUERTA     (tskIDLE_PRIORITY + 1)
 #define PRIO_SENSORES   (tskIDLE_PRIORITY + 1)
 #define PRIO_LCD        (tskIDLE_PRIORITY + 1)
 #define PRIO_SERIAL     (tskIDLE_PRIORITY + 1)
