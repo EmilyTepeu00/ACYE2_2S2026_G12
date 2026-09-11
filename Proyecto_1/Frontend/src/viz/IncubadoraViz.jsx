@@ -21,7 +21,7 @@ function colorPorTemperatura(temp){
     return COLOR_NORMAL
 }
 
-export function IncubadoraViz({ temperatura, rotando, espaciosLibres}){
+export function IncubadoraViz({ temperatura, rotacionActiva, espaciosLibres }){
     const [colorLuz, setColorLuz] = useState('#34d399');
 
     useEffect(() => {
@@ -40,7 +40,7 @@ export function IncubadoraViz({ temperatura, rotando, espaciosLibres}){
                     shadow-mapSize={[1024, 1024]}
                 />
                 <Suspense fallback={null}>
-                    <ModeloHuevera position={[0, -0.5, 0]} temperatura={temperatura} rotando={rotando} espaciosLibres={espaciosLibres} />
+                    <ModeloHuevera position={[0, -0.5, 0]} temperatura={temperatura} rotacionActiva={rotacionActiva} espaciosLibres={espaciosLibres} />
                 </Suspense>
                 <OrbitControls />
             </Canvas>
