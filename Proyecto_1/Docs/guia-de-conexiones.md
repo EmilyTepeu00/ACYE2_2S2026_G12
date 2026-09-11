@@ -11,10 +11,11 @@ Para quien arma el nodo físico. Todo lo que está aquí sale del firmware en
 
 ## ⚠️ Antes de nada: la tabla vieja está mal
 
-`Docs/documentacion.md` es de la **Práctica 1** y pone los finales de carrera en
-los pines **50, 51, 52, 53**. En el Proyecto 1 esos cuatro pines son el bus SPI
-del lector RFID. **No los uses para los finales de carrera** o el lector nunca
-va a responder.
+La tabla de pines de la **Práctica 1** ponía los finales de carrera en los pines
+**50, 51, 52, 53**. En el Proyecto 1 esos cuatro pines son el bus SPI del lector
+RFID. **No los uses para los finales de carrera** o el lector nunca va a
+responder. La tabla del `README.md` del Proyecto 1 ya está corregida; si te topás
+con la vieja en apuntes o capturas antiguas, ignorala.
 
 Los finales de carrera se movieron a **44, 45, 46, 47, 11, 12**.
 

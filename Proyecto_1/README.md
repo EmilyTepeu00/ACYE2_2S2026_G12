@@ -34,7 +34,7 @@ El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 ---
 
 ## 2. Capas del Framework IoT
-![Captura 1](Images/FrameworkIOT.png)
+![Captura 1](Docs/Images/FrameworkIOT.png)
 
 ---
 
@@ -58,21 +58,21 @@ El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 
 ### 4.1. Mockup del Prototipo
 > Diseño previo del ensamblaje físico del prototipo, se muestra el boceto de lo que se pensaba realizar, tomando en cuenta las medidas de cada componente.
-![Captura 2](Images/boceto.jpg)
-![Captura 3](Images/maqueta.jpg)
+![Captura 2](Docs/Images/boceto.jpg)
+![Captura 3](Docs/Images/maqueta.jpg)
 
 
 ### 4.2. Molde de Huevos Impreso en 3D
 > Pieza impresa en 3D diseñada para sostener los huevos dentro de la incubadora: es un molde circular con 6 orificios distribuidos a su alrededor donde se deben poner los huevos. Este molde va alineado con los 6 finales de carrera de la bandeja, de forma que cada orificio es funcional con los sensores y así al colocar o retirar un huevo de su orificio correspondiente, el final de carrera asociado cambia de estado y el sistema actualiza en tiempo real el conteo de espacios disponibles. Como tambien se imprimieron bisagras para el cierre y apertura de la puerta de la incubadora.
-![Captura 4](Images/Impresion1.png)
-![Captura 5](Images/Impresion2.png)
-![Captura 18](Images/bisagra.png)
-![Captura 19](Images/bisagra2.png)
+![Captura 4](Docs/Images/Impresion1.png)
+![Captura 5](Docs/Images/Impresion2.png)
+![Captura 18](Docs/Images/bisagra.png)
+![Captura 19](Docs/Images/bisagra2.png)
 
 
 ### 4.3. Prototipo Final
 > Vista del circuito finalizado, encapsulado en una maqueta de dos niveles: el nivel inferior aloja el Arduino, los relés y todo el cableado (completamente cerrado, sin componentes expuestos, con únicamente el cable USB saliendo hacia la computadora), mientras que el nivel superior corresponde a la incubadora visible, con el molde de huevos impreso en 3D integrado en la parte superior.
-![Captura 6](Images/Prototipo.png)
+![Captura 6](Docs/Images/Prototipo.png)
 
 ---
 
@@ -82,31 +82,31 @@ El nodo físico está construido sobre un microcontrolador Arduino Mega que:
 
 ### Vista Principal
 Pantalla con el estado del sistema (encendido/apagado), espacios libres, última lectura recibida, gráfica en vivo de temperatura y humedad, y aviso visual cuando hay una alarma activa.
-![Captura 7](Images/Inicio.png)
+![Captura 7](Docs/Images/Inicio.png)
 
 ### Vista de Historial y Alarmas
 Pantalla con el listado histórico de lecturas de temperatura/humedad y el registro de alarmas generadas por condiciones críticas.
-![Captura 8](Images/HistorialDeLecturas.png)
-![Captura 9](Images/HistorialDeAlarmas.png)
+![Captura 8](Docs/Images/HistorialDeLecturas.png)
+![Captura 9](Docs/Images/HistorialDeAlarmas.png)
 
 ### Vista de Gestión de Lotes
 Formulario y listado para registrar la ficha de identificación de cada lote de huevos ingresado a la incubadora (código, nombre del lote, cantidad de huevos, raza, responsable, estado y observaciones).
-![Captura 10](Images/GestionDeLotes.png)
+![Captura 10](Docs/Images/GestionDeLotes.png)
 
 ### Modal de Registro de Lote
 Registra un nuevo lote de huevos o edita uno existente. Contiene el formulario con los campos de la ficha de identificación con validación de campos obligatorios antes de guardar.
-![Captura 11](Images/ModalNuevo.png)
+![Captura 11](Docs/Images/ModalNuevo.png)
 
 ### Vista de Reportes
 Pantalla desde la cual se genera y descarga el reporte PDF del día.
-![Captura 12](Images/Reportes.png)
+![Captura 12](Docs/Images/Reportes.png)
 
 ---
 
 ## 6. Diagrama de Conexiones
 
 > Esquema electrónico del circuito diseñado en Wokwi, mostrando la conexión de cada componente al microcontrolador.
-![Captura 13](Images/DiagramaDeConexiones.png)
+![Captura 13](Docs/Images/DiagramaDeConexiones.png)
 
 ### Tabla de Pines y Conexiones
 
@@ -157,7 +157,7 @@ Para que solo personal autorizado pueda abrir y cerrar la incubadora, el acceso 
 
 > Diagrama de bloques que muestra el flujo de datos desde el firmware, pasando por el backend, hasta la base de datos y el cliente web.
 
-![Captura 14](Images/DiagramaDeArquitectura.png)
+![Captura 14](Docs/Images/DiagramaDeArquitectura.png)
 
 ```mermaid
 flowchart TD
@@ -195,7 +195,7 @@ Para este sistema se optó por **FreeRTOS** (`Arduino_FreeRTOS.h`), el firmware 
 
 Ya que varias tareas necesitan leer y escribir el mismo estado del sistema (temperatura, humedad, si está encendido, si hay alarma, espacios libres, estado de la puerta), se centralizó ese estado en un módulo aparte (`estado_compartido.h/cpp`) protegido por un **mutex** (`xSemaphoreCreateMutex`). Cada acceso de lectura o escritura toma el mutex (`xSemaphoreTake`) antes de tocar la estructura y lo libera (`xSemaphoreGive`) justo después, evitando condiciones de carrera entre tareas que corren de forma concurrente.
 
-![Captura 15](Images/AutomatizacionFreeRTOS.png)
+![Captura 15](Docs/Images/AutomatizacionFreeRTOS.png)
 
 ### Tareas Implementadas
 
@@ -290,7 +290,16 @@ void estadoSetLectura(const LecturaSensor &lectura) {
 
 ### 10.2. API REST (Backend)
 
-**URL base:** `http://localhost:5000` (configurable mediante `FLASK_HOST` / `FLASK_PORT`)
+**URL base:** `http://localhost:5000` (configurable mediante `FLASK_HOST` / `FLASK_PORT`). Detrás del proxy, toda la API cuelga de `http://localhost:8080/api`.
+
+El contrato completo está **publicado en Swagger/OpenAPI**, generado desde el propio backend, con las 37 rutas de la API:
+
+| Recurso | URL |
+| :--- | :--- |
+| Swagger UI (navegable) | `http://localhost:8080/api/docs` |
+| Especificación OpenAPI | `http://localhost:8080/api/openapi.json` · `/api/openapi.yaml` |
+
+La tabla de abajo resume los endpoints principales; Swagger es la referencia exacta de parámetros, respuestas y códigos de estado.
 
 #### Sensores
 
@@ -406,9 +415,10 @@ Se utiliza **Mosquitto** como broker, con dos listeners configurados:
 
 | Topic | Publicador | Suscriptor(es) | QoS | Retained | Descripción |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `smartegg/{id}/sensores/temperatura` | Backend | Grafana | 0 | No | Última lectura de temperatura |
-| `smartegg/{id}/sensores/humedad` | Backend | Grafana | 0 | No | Última lectura de humedad |
-| `smartegg/{id}/actuadores/estado` | Backend | Grafana, Frontend | 0 | Sí | Estado de calefacción, ventilación y rotación |
+| `smartegg/{id}/sensores/lectura` | Backend | Grafana | 0 | Sí | Telemetría completa del nodo en un solo JSON |
+| `smartegg/{id}/sensores/temperatura` | Backend | Grafana | 0 | Sí | Última lectura de temperatura |
+| `smartegg/{id}/sensores/humedad` | Backend | Grafana | 0 | Sí | Última lectura de humedad |
+| `smartegg/{id}/actuadores/estado` | Backend | Grafana, Frontend | 1 | Sí | Estado de calefacción, ventilación y rotación |
 | `smartegg/{id}/puerta/evento` | Backend | Frontend | 1 | No | Eventos de apertura/cierre de la puerta (operador, método, huevos_delta) |
 | `smartegg/{id}/alarmas/critica` | Backend | Frontend | 1 | Sí | Alarma ante condición crítica de temperatura/humedad |
 | `smartegg/{id}/status` | Backend (LWT) | Frontend, Grafana | 1 | Sí | Disponibilidad del nodo (`online` / `offline`) |
@@ -433,11 +443,31 @@ El backend se conecta al broker declarando un mensaje LWT sobre `smartegg/{id}/s
 Tanto la lectura serial como la conexión al broker cuentan con lógica de reintento: si el puerto serial se desconecta, se intenta reabrir cada pocos segundos sin detener el proceso; si la conexión MQTT se cae, el cliente reintenta la conexión automáticamente y vuelve a publicar el último estado retenido una vez reconectado. Estos eventos quedan registrados en el log del backend.
 
 
+### 11.4. Evidencia con un Cliente MQTT de Prueba
+
+La publicación se verificó con **MQTTX** conectado al broker en `localhost:11883`
+(el puerto 1883 del contenedor publicado en el anfitrión) y suscrito al comodín
+`smartegg/#`, que abarca todos los topics del nodo.
+
+![Captura 25](Docs/Images/mqttx-evidencia.png)
+
+En la captura se ven los mensajes llegando en `smartegg/incubadora-01/sensores/temperatura`
+y `smartegg/incubadora-01/actuadores/estado`, con su payload JSON y el QoS de cada uno.
+
+La misma comprobación desde la terminal, sin cliente gráfico:
+
+```bash
+mosquitto_sub -h localhost -p 11883 -t 'smartegg/#' -v
+```
+
+
 ---
 
 ## 12. Base de Datos
 
 > Conserva el historial completo de lecturas, alarmas, lotes de huevos, operadores y eventos de puerta, y es la fuente de los paneles de analítica histórica en Grafana.
+
+**Sobre el motor.** La persistencia se implementó sobre **MongoDB**, un motor documental en lugar de uno relacional, con la autorización correspondiente para este proyecto. El diseño entidad-relación no se abandonó: cada entidad del modelo es una colección, las relaciones se mantienen por referencia (`_id` de Mongo e `id_operador` de negocio) y las agregaciones que alimentan los paneles históricos —mínimos, máximos, promedios, conteos por operador y duración de alarmas— se resuelven con el *aggregation framework*, equivalente a los `GROUP BY` de SQL. Las colecciones de lecturas, alarmas y aperturas son **append-only**: nunca se sobrescribe un documento previo.
 
 ### 12.1. Modelo Entidad-Relación
 
@@ -550,7 +580,7 @@ Sobre estas tablas se construyen las consultas que alimentan los paneles histór
 
 El inicio de sesión valida las credenciales contra el backend (`POST /api/auth/login`) y determina qué rutas y datos se muestran según el rol devuelto. La interfaz es responsiva y se adapta correctamente a dispositivos móviles y tablets.
 
-![Captura 24](Images/sesion.png)
+![Captura 24](Docs/Images/sesion.png)
 
 ---
 
@@ -563,8 +593,8 @@ Grafana centraliza la observabilidad del sistema combinando dos fuentes de datos
 - Estado actual de los actuadores (calefacción, ventilación, rotación).
 - Indicador de disponibilidad del nodo (online/offline), basado en el topic `smartegg/{id}/status`.
 
-![Captura 20](Images/grafana.png)
-![Captura 21](Images/grafana2.png)
+![Captura 20](Docs/Images/grafana.png)
+![Captura 21](Docs/Images/grafana2.png)
 
 
 ### 14.2. Paneles Históricos (fuente: base de datos)
@@ -575,16 +605,60 @@ Grafana centraliza la observabilidad del sistema combinando dos fuentes de datos
 
 ---
 
-## 15. Orquestación con Docker
+## 15. Visualización Avanzada de Datos
+
+> Dos piezas distintas y con propósitos distintos: una librería de gráficos para la serie temporal y una escena 3D interactiva para el estado del nodo. Ninguna de las dos usa datos simulados: ambas se alimentan del mismo flujo que llega del Arduino por el puerto serial.
+
+### 15.1. Framework de gráficos: Recharts
+
+Se eligió **Recharts** para las gráficas de temperatura y humedad del dashboard (`Frontend/src/components/dashboard/LiveChart.jsx`).
+
+**Por qué Recharts y no otra:**
+
+| Criterio | Recharts | Chart.js | D3.js |
+| :--- | :--- | :--- | :--- |
+| Integración con React | Componentes React nativos (`<AreaChart>`, `<Line>`); el gráfico se redibuja solo cuando cambia el estado | Requiere un wrapper y manejar el ciclo de vida del canvas a mano | Manipula el DOM por su cuenta, lo que choca con el DOM virtual de React |
+| Curva de aprendizaje | Baja: es JSX, se compone como cualquier otro componente | Media: API imperativa y objeto de configuración extenso | Alta: hay que construir escalas, ejes y transiciones a mano |
+| Tipos de gráfico | Línea, área, barras, radial, dispersión, compuestos de doble eje | Amplio catálogo sobre canvas | Ilimitado, pero todo se programa |
+| Rendimiento con series cortas | Suficiente: el dashboard mantiene una ventana acotada de puntos en memoria | Mejor en series muy largas (canvas) | Depende de la implementación |
+
+El proyecto necesita **un gráfico de doble eje (temperatura y humedad) que se actualice en vivo dentro de una SPA de React**, no un catálogo enorme de tipos de gráfico ni renderizado de decenas de miles de puntos. Recharts cubre exactamente ese caso con la menor cantidad de código y sin salirse del modelo declarativo de React; D3 daría un control que aquí no se aprovecha y Chart.js obligaría a sincronizar a mano el canvas con el estado.
+
+**De dónde salen los datos:** el hook `useSensorStream` (`Frontend/src/hooks/useSensorStream.js`) se suscribe al stream **SSE** `/api/sensores/stream` del backend, que reemite cada lectura que el backend acaba de recibir del Arduino por el puerto serial. Ese hook mantiene una ventana de las últimas lecturas y se la pasa a `<LiveChart history={history} />`. Si el stream se cae, el mismo hook cubre el hueco consultando `/api/sensores/actual` por REST hasta que el stream vuelve.
+
+### 15.2. Visualización interactiva 3D: Three.js
+
+La escena 3D (`Frontend/src/viz/`) está construida con **Three.js** mediante `@react-three/fiber` y `@react-three/drei`, y representa la incubadora real en el dashboard:
+
+| Elemento de la escena | Qué dato real representa |
+| :--- | :--- |
+| Color de la luz que baña el modelo | La **temperatura** medida por el DHT11: verde dentro del rango 37–38 °C, y se interpola hacia azul o hacia rojo a medida que la lectura se aleja por debajo o por encima del rango |
+| Giro de la bandeja sobre su eje | El estado real de **rotación** del servomotor: mientras el nodo reporta rotación activa, la bandeja bascula hacia el ángulo objetivo |
+| Huevos dibujados en la bandeja | Los **espacios ocupados** según los finales de carrera: se dibuja un huevo por cada espacio ocupado de los seis |
+| Cámara orbital | Interacción del usuario: se puede orbitar, acercar y alejar la incubadora con el mouse (`OrbitControls`) |
+
+Los tres valores (`temperatura`, `rotacionActiva`, `espaciosLibres`) provienen de la misma lectura real que alimenta las gráficas, no de valores generados en el navegador.
+
+### 15.3. Video demostrativo
+
+Video de 2 a 4 minutos mostrando la escena 3D y las gráficas reaccionando a los datos del nodo en tiempo real.
+
+**Enlace al video:** _pendiente de publicar — reemplazar esta línea por la URL._
+
+---
+
+## 16. Orquestación con Docker
 
 Toda la plataforma se levanta mediante un único **`docker-compose.yml`**, con al menos los siguientes servicios:
 
 | Servicio | Descripción |
 | :--- | :--- |
-| `broker` | Mosquitto, exponiendo los puertos 1883 (MQTT) y 9001 (WebSocket) |
+| `mosquitto` | Broker MQTT, con los listeners 1883 (MQTT) y 9001 (WebSocket) |
 | `backend` | API REST + cliente MQTT + lector serial |
-| `db` | Base de datos, con un volumen para persistir los datos entre reinicios |
+| `mongo` | Base de datos, con un volumen para persistir el historial entre reinicios |
 | `grafana` | Dashboards, con un volumen para conservar la configuración y los paneles provisionados |
+| `frontend` | La SPA compilada, servida por Nginx |
+| `caddy` | Proxy inverso: publica frontend, API, WebSocket del broker y Grafana en un único puerto (8080) |
 
 Cada servicio corre en su propio contenedor, comunicándose a través de una red Docker definida en el mismo compose. Las credenciales, puertos y URLs de conexión entre servicios se externalizan mediante variables de entorno en un archivo `.env`, a partir de la plantilla `.env.example` del repositorio.
 
@@ -593,9 +667,29 @@ Para levantar toda la plataforma:
 docker compose up -d
 ```
 
-## 16. HTTP vs. MQTT en IoT
+**Evidencia de los contenedores en ejecución:**
 
-### 16.1. Modelo de comunicación HTTP
+```
+NAME                 SERVICE     STATUS                   PORTS
+smartegg-backend     backend     Up 4 minutes (healthy)   0.0.0.0:5000->5000/tcp
+smartegg-caddy       caddy       Up 4 minutes (healthy)   443/tcp, 2019/tcp, 0.0.0.0:8080->80/tcp
+smartegg-frontend    frontend    Up 4 minutes (healthy)   0.0.0.0:5173->80/tcp
+smartegg-grafana     grafana     Up 4 minutes             0.0.0.0:3000->3000/tcp
+smartegg-mongo       mongo       Up 5 minutes (healthy)   0.0.0.0:27017->27017/tcp
+smartegg-mosquitto   mosquitto   Up 5 minutes (healthy)   0.0.0.0:9001->9001/tcp, 0.0.0.0:11883->1883/tcp
+```
+
+Y el estado agregado que expone el backend en `http://localhost:8080/health`:
+
+```json
+{"backend": "ok", "base_datos": true, "mqtt": true, "serial": false}
+```
+
+(`serial` queda en `false` cuando la plataforma se levanta en una máquina que no tiene el Arduino conectado; con el nodo enchufado y `SERIAL_ENABLED=true` pasa a `true`.)
+
+## 17. HTTP vs. MQTT en IoT
+
+### 17.1. Modelo de comunicación HTTP
 
 HTTP sigue un modelo **petición/respuesta**: el cliente abre una conexión, envía una solicitud (por ejemplo, un `POST` con una lectura de sensor) y espera una respuesta del servidor antes de continuar. En un sistema IoT que solo usara HTTP, el patrón típico sería que el dispositivo (o un gateway) haga peticiones periódicas —por ejemplo, un `POST /lecturas` cada cierto intervalo— o que el cliente consulte activamente el estado más reciente mediante *polling* (`GET` repetido cada pocos segundos).
 
@@ -608,7 +702,7 @@ HTTP sigue un modelo **petición/respuesta**: el cliente abre una conexión, env
 * **Batching (agrupación de lecturas):** en vez de una petición por cada lectura, el dispositivo agrupa varias lecturas y las envía en un solo `POST`, reduciendo el overhead de cabeceras por dato útil transmitido.
 * **CoAP:** protocolo derivado, diseñado específicamente para dispositivos restringidos (poca memoria, energía limitada). Usa UDP en vez de TCP, cabeceras binarias mucho más compactas que HTTP, y opcionalmente soporta un modo *observe* que se asemeja a una suscripción, acercándose al comportamiento de MQTT sin dejar el modelo petición/respuesta.
 
-### 16.2. Modelo de comunicación MQTT
+### 17.2. Modelo de comunicación MQTT
 
 MQTT es un protocolo **publish/subscribe**: los dispositivos no se conocen entre sí directamente, sino que se comunican a través de un intermediario llamado **broker**.
 
@@ -621,7 +715,7 @@ MQTT es un protocolo **publish/subscribe**: los dispositivos no se conocen entre
 * **Retained messages:** el broker conserva el último mensaje publicado en un topic y lo entrega inmediatamente a cualquier cliente que se suscriba después, sin que el publicador tenga que reenviarlo.
 * **Last Will and Testament (LWT):** mensaje que el cliente define al conectarse, y que el broker publica automáticamente en su nombre si la conexión se pierde de forma inesperada (por ejemplo, para marcar un nodo como `offline`).
 
-### 16.3. Tabla comparativa
+### 17.3. Tabla comparativa
 
 | Criterio | HTTP | MQTT |
 | :--- | :--- | :--- |
@@ -632,7 +726,7 @@ MQTT es un protocolo **publish/subscribe**: los dispositivos no se conocen entre
 | Notificación en tiempo real | Requiere *polling* o mecanismos adicionales (SSE, WebSockets) | Nativa: el suscriptor recibe el mensaje apenas se publica |
 | Escalabilidad ante múltiples dispositivos | Cada dispositivo necesita su propio ciclo de peticiones; el servidor debe atenderlas todas | El broker centraliza la distribución; agregar dispositivos solo implica nuevos topics, sin que el publicador conozca a los suscriptores |
 
-### 16.4. Justificación de la elección en este proyecto
+### 17.4. Justificación de la elección en este proyecto
 
 Este proyecto usa **MQTT para la telemetría en tiempo real** (temperatura, humedad, estado de actuadores, alarmas, eventos de puerta) porque ese tráfico es exactamente el caso de uso para el que MQTT fue diseñado: mensajes pequeños y frecuentes, con múltiples interesados (Grafana y el frontend) que necesitan enterarse sin tener que preguntar constantemente, y con QoS 1 y retained messages para no perder alarmas críticas ni el último estado conocido del nodo.
 
@@ -640,22 +734,35 @@ En cambio, se usa **REST/HTTP para las operaciones bajo demanda del frontend** (
 
 ---
 
-## 17. Fotografías del Prototipo Físico Operando
+## 18. Fotografías del Prototipo Físico Operando
 
 > Registro de evidencias fotográficas del prototipo ensamblado y operando bajo condiciones reales de prueba.
 
-### 17.1. Dispositivo Encendido y Conectado
-![Captura 16](Images/Dashboard.png)
-![Captura 22](Images/muestra.png)
+### 18.1. Dispositivo Encendido y Conectado
+![Captura 16](Docs/Images/Dashboard.png)
+![Captura 22](Docs/Images/muestra.png)
 
 
-### 17.2. Generación de Reportes
-![Captura 17](Images/ReporteGenerado.png)
+### 18.2. Generación de Reportes
+![Captura 17](Docs/Images/ReporteGenerado.png)
 
 ---
 
-## 18. Historial de Commits en GitHub
+## 19. Documentación Complementaria
+
+Documentos de apoyo que acompañan a este README dentro del repositorio:
+
+| Documento | Contenido |
+| :--- | :--- |
+| [`Docs/manual-usuario.md`](Docs/manual-usuario.md) | Manual de usuario del sistema completo |
+| [`Docs/modelo-de-datos.md`](Docs/modelo-de-datos.md) | Modelo de datos en detalle: colecciones, campos e índices |
+| [`Docs/guia-de-conexiones.md`](Docs/guia-de-conexiones.md) | Cableado del nodo físico, pin por pin |
+| [`Grafana/README.md`](Grafana/README.md) | Datasources y dashboards provisionados |
+
+---
+
+## 20. Historial de Commits en GitHub
 
 > Captura de pantalla del listado/grafo de commits del repositorio en GitHub.
-![Captura 17](Images/Commits.png)
-![Captura 23](Images/Commits2.png)
+![Captura 17](Docs/Images/Commits.png)
+![Captura 23](Docs/Images/Commits2.png)
