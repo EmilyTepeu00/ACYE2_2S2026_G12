@@ -101,8 +101,8 @@ services:
     #
     # ponytail: si SERIAL_ENABLED=false o el dispositivo no existe (Windows,
     # otra maquina), comenta estas dos lineas o el contenedor no arranca.
-    devices:
-      - "${SERIAL_PORT}:${SERIAL_PORT}"
+    #devices:
+    #  - "${SERIAL_PORT}:${SERIAL_PORT}"
 
   # -------------------------------------------------------------- Grafana ---
   grafana:
@@ -122,10 +122,12 @@ services:
       # arrancar. mqtt-datasource sirve el tiempo real; infinity consulta el
       # historico por la API REST (Mongo no tiene datasource gratuito).
       #
-      # Las versiones van FIJAS a proposito: sin fijarlas se instala la ultima,
-      # y una version mas nueva que la Grafana de aqui arriba se registra pero
-      # no carga en el navegador.
-      GF_INSTALL_PLUGINS: ${GRAFANA_PLUGINS:-grafana-mqtt-datasource 1.3.6,yesoreyeram-infinity-datasource 4.0.0}
+      # Las versiones van FIJAS a proposito. Sin fijarlas se instala la ultima,
+      # y ahi fallan dos cosas distintas: una infinity mas nueva que la Grafana
+      # de arriba se registra pero no carga en el navegador, y el mqtt-datasource
+      # 1.3.x rompe la suscripcion con 'invalid orgId supplied in request'
+      # (bug grafana/mqtt-datasource#361). La 1.2.1 hace streaming bien.
+      GF_INSTALL_PLUGINS: ${GRAFANA_PLUGINS:-grafana-mqtt-datasource 1.2.1,yesoreyeram-infinity-datasource 4.0.0}
       GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: grafana-mqtt-datasource
       GF_USERS_DEFAULT_THEME: light
       # Grafana queda servida bajo /grafana/ detras del proxy. Sin estas dos
