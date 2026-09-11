@@ -8,22 +8,21 @@ apiVersion: 1
 datasources:
 
   # --- Broker MQTT -----------------------------------------------------------
-  # Se conecta al broker y queda disponible para explorar topicos a mano.
+  # Fuente de los paneles en tiempo real: Grafana se suscribe a los topics y los
+  # datos llegan por push (Grafana Live), sin refresco ni polling.
   #
-  # OJO: los dashboards NO lo usan. El plugin conecta bien al broker (se ve en
-  # el log de mosquitto) y su "Save & test" pasa, pero al suscribirse a un
-  # topico desde un panel responde:
+  # LA VERSION DEL PLUGIN IMPORTA. Con la linea 1.3.x la suscripcion falla con:
   #
-  #     invalid orgId supplied in request
+  #     invalid orgId supplied in request        (endpoint=subscribeStream)
   #
-  # Ese mensaje sale del binario del propio plugin, no de Grafana. Se reprodujo
-  # con las versiones 1.2.1, 1.3.0, 1.3.5 y 1.3.6 del plugin, sobre Grafana
-  # 11.6.11 y 12.2.5: es un bug del plugin, no de la configuracion de aqui.
+  # Es el bug abierto grafana/mqtt-datasource#361: el propio plugin arma el canal
+  # y luego rechaza el orgId que el mismo puso. La 1.2.1 no lo tiene y hace
+  # streaming correctamente. Por eso GRAFANA_PLUGINS la fija: no la subas sin
+  # comprobar antes que el bug este cerrado.
   #
-  # Por eso el dashboard de tiempo real lee la API, que sirve la misma lectura
-  # que el backend acaba de recibir del serial. El tiempo real por MQTT si
-  # funciona y se demuestra en el frontend (se conecta por WebSocket) y con
-  # mosquitto_sub. Ver Docs/prueba-completa.txt, seccion 8.
+  # Ojo al probar versiones: los plugins viven en el volumen grafana_data. El
+  # entrypoint respeta el que ya este instalado si coincide con GF_INSTALL_PLUGINS,
+  # asi que hay que cambiar la version en el .env, no a mano dentro del contenedor.
   - name: SmartEgg MQTT
     uid: smartegg-mqtt
     type: grafana-mqtt-datasource
