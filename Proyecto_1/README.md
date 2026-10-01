@@ -425,11 +425,96 @@ Se utiliza **Mosquitto** como broker, con dos listeners configurados:
 
 El `{id}` identifica el nodo físico, lo que permite escalar el diseño a múltiples incubadoras sin cambiar la estructura de los topics.
 
-**Formato del payload** (JSON, común a los topics de telemetría):
+**Formato del payload.** Todos los mensajes viajan en JSON y todos llevan siempre
+los campos comunes `node_id` (identificador del nodo que origina el dato) y
+`timestamp` (marca temporal UTC en formato ISO 8601, añadida por el backend en el
+momento de publicar). Sobre esa base, cada topic tiene su propio cuerpo:
+
+`smartegg/{id}/sensores/lectura` — telemetría completa del nodo en un solo mensaje:
 ```json
 {
   "temperatura": 37.5,
   "humedad": 55.0,
+  "sistema_encendido": true,
+  "alarma": false,
+  "espacios_libres": 4,
+  "calefaccion": true,
+  "ventilacion": false,
+  "rotacion": false,
+  "puerta_abierta": false,
+  "node_id": "incubadora-01",
+  "timestamp": "2026-08-14T15:32:10.512000+00:00"
+}
+```
+
+`smartegg/{id}/sensores/temperatura` y `smartegg/{id}/sensores/humedad` — el valor
+suelto, para que Grafana lo grafique sin tener que desmenuzar el JSON completo
+(`unidad` vale `"C"` en temperatura y `"%"` en humedad):
+```json
+{
+  "valor": 37.5,
+  "unidad": "C",
+  "node_id": "incubadora-01",
+  "timestamp": "2026-08-14T15:32:10.512000+00:00"
+}
+```
+
+`smartegg/{id}/actuadores/estado` — se publica solo cuando alguno de los cinco
+campos cambia respecto al mensaje anterior, no en cada lectura:
+```json
+{
+  "calefaccion": true,
+  "ventilacion": false,
+  "rotacion": false,
+  "sistema_encendido": true,
+  "puerta_abierta": false,
+  "node_id": "incubadora-01",
+  "timestamp": "2026-08-14T15:32:10.512000+00:00"
+}
+```
+
+`smartegg/{id}/alarmas/critica` — un mensaje al abrirse la condición crítica
+(`"estado": "activa"`) y otro al normalizarse (`"estado": "resuelta"`), nunca
+repetidos mientras la condición se mantiene:
+```json
+{
+  "estado": "activa",
+  "tipo": "condicion_critica",
+  "severidad": "critica",
+  "mensaje": "Temperatura fuera de rango: 39.8 °C",
+  "temperatura": 39.8,
+  "humedad": 52.0,
+  "node_id": "incubadora-01",
+  "timestamp": "2026-08-14T15:32:10.512000+00:00"
+}
+```
+
+`smartegg/{id}/puerta/evento` — apertura o cierre con tarjeta RFID. `huevos_delta`
+es la diferencia de huevos detectada por los finales de carrera entre la apertura y
+el cierre (positiva si se ingresaron, negativa si se retiraron); `autorizado` va en
+`false` cuando la tarjeta leída no corresponde a ningún operador registrado:
+```json
+{
+  "accion": "abrir",
+  "id_operador": "OP1",
+  "metodo": "rfid",
+  "huevos_delta": 0,
+  "autorizado": true,
+  "node_id": "incubadora-01",
+  "timestamp": "2026-08-14T15:32:10.512000+00:00"
+}
+```
+
+`smartegg/{id}/status` — disponibilidad del nodo. `origen` distingue quién publicó
+el mensaje: `conexion` y `apagado_controlado` los publica el backend, `lwt` lo emite
+el broker por su cuenta ante una caída abrupta, y `serial_desconectado` marca el
+estado `degradado` (el backend sigue vivo pero perdió el puerto serial):
+```json
+{
+  "estado": "offline",
+  "origen": "lwt",
+  "conectado_desde": "2026-08-14T15:10:02.004000+00:00",
+  "node_id": "incubadora-01",
   "timestamp": "2026-08-14T15:32:10.512000+00:00"
 }
 ```
@@ -589,12 +674,19 @@ El inicio de sesión valida las credenciales contra el backend (`POST /api/auth/
 Grafana centraliza la observabilidad del sistema combinando dos fuentes de datos claramente diferenciadas.
 
 ### 14.1. Paneles en Tiempo Real (fuente: broker MQTT)
+
+Estos paneles no consultan la API ni la base de datos: usan el datasource
+`grafana-mqtt-datasource`, que mantiene una suscripción abierta al broker y recibe
+los datos por push (Grafana Live), sin refresco ni *polling*. Entre ellos cubren
+todo el estado eléctrico del nodo:
+
 - Temperatura y humedad actuales, actualizadas en vivo conforme se publican en el broker.
-- Estado actual de los actuadores (calefacción, ventilación, rotación).
+- Estado de los actuadores: calefacción, ventilación, rotación del servo y cerradura de la puerta (`smartegg/{id}/actuadores/estado`).
+- Espacios libres en la bandeja, según los finales de carrera (`smartegg/{id}/sensores/lectura`).
+- Accesos a la puerta en vivo, con operador y método de acceso (`smartegg/{id}/puerta/evento`).
 - Indicador de disponibilidad del nodo (online/offline), basado en el topic `smartegg/{id}/status`.
 
 ![Captura 20](Docs/Images/grafana.png)
-![Captura 21](Docs/Images/grafana2.png)
 
 
 ### 14.2. Paneles Históricos (fuente: base de datos)
@@ -602,6 +694,8 @@ Grafana centraliza la observabilidad del sistema combinando dos fuentes de datos
 - Mínimo, máximo y promedio de temperatura/humedad por lote registrado.
 - Historial de alarmas, incluyendo la duración de cada condición crítica.
 - Cantidad de veces que se abrió y se cerró la puerta.
+
+![Captura 21](Docs/Images/grafana2.png)
 
 ---
 
@@ -638,12 +732,6 @@ La escena 3D (`Frontend/src/viz/`) está construida con **Three.js** mediante `@
 | Cámara orbital | Interacción del usuario: se puede orbitar, acercar y alejar la incubadora con el mouse (`OrbitControls`) |
 
 Los tres valores (`temperatura`, `rotacionActiva`, `espaciosLibres`) provienen de la misma lectura real que alimenta las gráficas, no de valores generados en el navegador.
-
-### 15.3. Video demostrativo
-
-Video de 2 a 4 minutos mostrando la escena 3D y las gráficas reaccionando a los datos del nodo en tiempo real.
-
-**Enlace al video:** _pendiente de publicar — reemplazar esta línea por la URL._
 
 ---
 
