@@ -1,0 +1,26 @@
+# Datasources de SmartEgg.
+apiVersion: 1
+
+datasources:
+
+  # Broker MQTT
+  - name: SmartEgg MQTT
+    uid: smartegg-mqtt
+    type: grafana-mqtt-datasource
+    access: proxy
+    isDefault: false
+    editable: true
+    jsonData:
+      uri: tcp://mosquitto:1883
+
+  # Historico
+  - name: SmartEgg API
+    uid: smartegg-api
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    isDefault: true
+    editable: true
+    jsonData:
+      auth_method: none
+      global_queries: []
+    url: http://backend:5000
