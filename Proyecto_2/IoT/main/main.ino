@@ -10,6 +10,7 @@
 #include "estado_compartido.h"
 #include "puerta.h"
 #include "bluetooth.h"
+#include "comandos.h"
 
 #define MS_A_TICKS(ms)                                                        \
     ( (TickType_t)( ((uint32_t)(ms) * configTICK_RATE_HZ) / 1000UL ) > 0      \
@@ -23,6 +24,7 @@ static const TickType_t PERIODO_LCD      = MS_A_TICKS(500);
 static const TickType_t PERIODO_SERIAL   = MS_A_TICKS(1000);
 static const TickType_t PERIODO_SENSORES = MS_A_TICKS(MUESTREO_MS);
 static const TickType_t PERIODO_PUERTA   = MS_A_TICKS(20);
+static const TickType_t PERIODO_COMANDOS = MS_A_TICKS(30);
 
 #define PRIO_ENTRADAS   (tskIDLE_PRIORITY + 3)
 #define PRIO_SERVO      (tskIDLE_PRIORITY + 2)
@@ -31,6 +33,7 @@ static const TickType_t PERIODO_PUERTA   = MS_A_TICKS(20);
 #define PRIO_SENSORES   (tskIDLE_PRIORITY + 1)
 #define PRIO_LCD        (tskIDLE_PRIORITY + 1)
 #define PRIO_SERIAL     (tskIDLE_PRIORITY + 1)
+#define PRIO_COMANDOS   (tskIDLE_PRIORITY + 2)
 
 static void TareaEntradas(void *pvParameters);
 static void TareaSensores(void *pvParameters);
@@ -38,6 +41,7 @@ static void TareaControl(void *pvParameters);
 static void TareaServo(void *pvParameters);
 static void TareaLCD(void *pvParameters);
 static void TareaSerial(void *pvParameters);
+static void TareaComandos(void *pvParameters);
 #if PUERTA_HABILITADA
 static void TareaPuerta(void *pvParameters);
 #endif
@@ -48,7 +52,8 @@ static void TareaPuerta(void *pvParameters);
 #define STACK_SERVO     256
 #define STACK_LCD       320
 #define STACK_SERIAL    320
-#define STACK_PUERTA    512   // +128 por el parser Bluetooth y la respuesta DATOS (print de float)
+#define STACK_PUERTA    448   // +64 por el parser de comandos Bluetooth
+#define STACK_COMANDOS  384
 
 static void crearTarea(TaskFunction_t fn, const char *nombre,
                        uint16_t stack, UBaseType_t prioridad) {
@@ -69,6 +74,8 @@ void setup() {
     bluetoothInit();
 #endif
 
+    comandosInit();
+
     if (!estadoInit()) {
         Serial.println(F("ERROR: no se pudo crear el mutex de estado"));
         while (true) { }
@@ -80,6 +87,7 @@ void setup() {
     crearTarea(TareaServo,    "Servo",    STACK_SERVO,    PRIO_SERVO);
     crearTarea(TareaLCD,      "LCD",      STACK_LCD,      PRIO_LCD);
     crearTarea(TareaSerial,   "Serial",   STACK_SERIAL,   PRIO_SERIAL);
+    crearTarea(TareaComandos, "Comandos", STACK_COMANDOS, PRIO_COMANDOS);
 #if PUERTA_HABILITADA
     crearTarea(TareaPuerta,   "Puerta",   STACK_PUERTA,   PRIO_PUERTA);
 #endif
@@ -132,7 +140,9 @@ static void TareaControl(void *pvParameters) {
     for (;;) {
         EstadoSistema estado = estadoLeer();
 
-        if (estado.sistemaEncendido) {
+        if (estado.bloqueado) {
+            // el bloqueo mantiene los actuadores apagados
+        } else if (estado.sistemaEncendido) {
             LecturaSensor lectura = {estado.temperatura, estado.humedad, estado.lecturaValida};
             EstadoControl control = umbrales_evaluar(lectura);
 
@@ -145,6 +155,7 @@ static void TareaControl(void *pvParameters) {
         }
 
         estadoSetAlarma(alarmaEstaActiva());
+        estadoSetActuadores(calefaccionActiva(), ventiladorActivo());
 
         vTaskDelayUntil(&ultimaEjecucion, PERIODO_CONTROL);
     }
@@ -157,7 +168,7 @@ static void TareaServo(void *pvParameters) {
     uint32_t ultimaRotacionMs = millis();
 
     for (;;) {
-        if (!estadoSistemaEncendido()) {
+        if (!estadoSistemaEncendido() || estadoBloqueado()) {
             ultimaRotacionMs = millis();
         } else if (millis() - ultimaRotacionMs >= ROTATION_INTERVAL_MS) {
             ultimaRotacionMs = millis();
@@ -194,8 +205,10 @@ static void TareaPuerta(void *pvParameters) {
     TickType_t ultimaEjecucion = xTaskGetTickCount();
 
     for (;;) {
-        puertaActualizar();
-        bluetoothActualizar();
+        if (!estadoBloqueado()) {
+            puertaActualizar();
+            bluetoothActualizar();
+        }
 
         vTaskDelayUntil(&ultimaEjecucion, PERIODO_PUERTA);
     }
@@ -224,6 +237,12 @@ static void TareaSerial(void *pvParameters) {
         Serial.print(estado.puertaAbierta ? 1 : 0);
         Serial.print(F(",\"rotacion\":"));
         Serial.print(servoRotando() ? 1 : 0);
+        Serial.print(F(",\"bloqueado\":"));
+        Serial.print(estado.bloqueado ? 1 : 0);
+        Serial.print(F(",\"calefaccion\":"));
+        Serial.print(estado.calefaccionEncendida ? 1 : 0);
+        Serial.print(F(",\"ventilador\":"));
+        Serial.print(estado.ventiladorEncendido ? 1 : 0);
         Serial.print(F(",\"id_operador_actual\":"));
         if (strlen(estado.idOperadorActual) > 0) {
             Serial.print(F("\""));
@@ -257,5 +276,17 @@ static void TareaSerial(void *pvParameters) {
         }
 
         vTaskDelayUntil(&ultimaEjecucion, PERIODO_SERIAL);
+    }
+}
+
+static void TareaComandos(void *pvParameters) {
+    (void) pvParameters;
+
+    TickType_t ultimaEjecucion = xTaskGetTickCount();
+
+    for (;;) {
+        comandosActualizar();
+
+        vTaskDelayUntil(&ultimaEjecucion, PERIODO_COMANDOS);
     }
 }

@@ -1,4 +1,5 @@
 #include "actuators.h"
+#include <string.h>
 
 const uint8_t limitSwitchPins[NUM_EGG_SLOTS] = {44, 45, 46, 47, 11, 12};
 
@@ -22,6 +23,16 @@ static unsigned long ultimoPasoServoMs = 0;
 // El giro dura ~1.4 s y el serial reporta cada 1 s: con "se mueve ahora" se perderia.
 static const unsigned long ROTACION_VISIBLE_MS = 2000UL;
 
+static const unsigned long DURACION_OVERRIDE_MS = 30000UL;
+static bool          releLuzEncendido = false;
+static bool          releFanEncendido = false;
+static bool          overrideLuzActivo = false;
+static bool          overrideFanActivo = false;
+static bool          overrideLuzValor  = false;
+static bool          overrideFanValor  = false;
+static unsigned long overrideLuzFinMs  = 0;
+static unsigned long overrideFanFinMs  = 0;
+
 static const unsigned long DEBOUNCE_BOTON_MS = 200;
 
 static const unsigned long DEBOUNCE_FIN_CARRERA_MS = 50;
@@ -31,6 +42,8 @@ static unsigned long ultimoCambioCandidatoFinCarrera[NUM_EGG_SLOTS];
 static int      espaciosDisponibles = 0;
 
 static void escribirRele(uint8_t pin, bool activar) {
+  if (pin == RELAY_LUZ_PIN) releLuzEncendido = activar;
+  if (pin == RELAY_FAN_PIN) releFanEncendido = activar;
   if (RELAY_ACTIVE_LOW) {
     digitalWrite(pin, activar ? LOW : HIGH);
   } else {
@@ -52,6 +65,7 @@ void actuadoresInit() {
   pinMode(RELAY_LUZ_PIN, OUTPUT);
   pinMode(RELAY_FAN_PIN, OUTPUT);
   pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(LUZ_BLOQUEO_PIN, OUTPUT);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
 
   unsigned long ahora = millis();
@@ -67,6 +81,7 @@ void actuadoresInit() {
   escribirRele(RELAY_LUZ_PIN, false);
   escribirRele(RELAY_FAN_PIN, false);
   digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(LUZ_BLOQUEO_PIN, LUZ_BLOQUEO_ACTIVE_LOW ? HIGH : LOW);
 
   servoBandeja.attach(SERVO_PIN);
   servoBandeja.write(SERVO_CENTER_ANGLE);
@@ -74,17 +89,28 @@ void actuadoresInit() {
   anguloObjetivoServo = SERVO_CENTER_ANGLE;
 }
 
-void controlarLuzVentilador(float temperatura) {
-  if (temperatura < TEMP_MIN) {
-    escribirRele(RELAY_LUZ_PIN, true);
-    escribirRele(RELAY_FAN_PIN, false);
-  } else if (temperatura > TEMP_MAX) {
-    escribirRele(RELAY_LUZ_PIN, false);
-    escribirRele(RELAY_FAN_PIN, true);
-  } else {
-    escribirRele(RELAY_LUZ_PIN, false);
-    escribirRele(RELAY_FAN_PIN, false);
+static bool overrideVigente(bool &activo, unsigned long finMs) {
+  if (activo && (long)(millis() - finMs) >= 0) {
+    activo = false;
   }
+  return activo;
+}
+
+void controlarLuzVentilador(float temperatura) {
+  bool luz = false;
+  bool fan = false;
+
+  if (temperatura < TEMP_MIN) {
+    luz = true;
+  } else if (temperatura > TEMP_MAX) {
+    fan = true;
+  }
+
+  if (overrideVigente(overrideLuzActivo, overrideLuzFinMs)) luz = overrideLuzValor;
+  if (overrideVigente(overrideFanActivo, overrideFanFinMs)) fan = overrideFanValor;
+
+  escribirRele(RELAY_LUZ_PIN, luz);
+  escribirRele(RELAY_FAN_PIN, fan);
 }
 
 void controlarAlarma(float temperatura, float humedad) {
@@ -110,7 +136,51 @@ void apagarTodosLosActuadores() {
   escribirRele(RELAY_FAN_PIN, false);
   digitalWrite(BUZZER_PIN, LOW);
   alarmaActiva = false;
+  overrideLuzActivo = false;
+  overrideFanActivo = false;
   anguloObjetivoServo = SERVO_CENTER_ANGLE;
+}
+
+bool calefaccionActiva() {
+  return releLuzEncendido;
+}
+
+bool ventiladorActivo() {
+  return releFanEncendido;
+}
+
+void activarBloqueo() {
+  overrideLuzActivo = false;
+  overrideFanActivo = false;
+  escribirRele(RELAY_LUZ_PIN, false);
+  escribirRele(RELAY_FAN_PIN, false);
+  servoCentrar();
+  digitalWrite(BUZZER_PIN, HIGH);
+  digitalWrite(LUZ_BLOQUEO_PIN, LUZ_BLOQUEO_ACTIVE_LOW ? LOW : HIGH);
+  alarmaActiva = true;
+}
+
+void desactivarBloqueo() {
+  digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(LUZ_BLOQUEO_PIN, LUZ_BLOQUEO_ACTIVE_LOW ? HIGH : LOW);
+  alarmaActiva = false;
+}
+
+bool forzarActuador(const char *nombre, bool encender) {
+  unsigned long fin = millis() + DURACION_OVERRIDE_MS;
+  if (strcmp(nombre, "calefaccion") == 0) {
+    overrideLuzActivo = true;
+    overrideLuzValor  = encender;
+    overrideLuzFinMs  = fin;
+    return true;
+  }
+  if (strcmp(nombre, "ventilador") == 0) {
+    overrideFanActivo = true;
+    overrideFanValor  = encender;
+    overrideFanFinMs  = fin;
+    return true;
+  }
+  return false;
 }
 
 void servoAlternarPosicion() {

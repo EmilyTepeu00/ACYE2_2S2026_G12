@@ -15,6 +15,10 @@ struct EstadoSistema {
 
     bool  puertaAbierta;
     char  idOperadorActual[8];
+
+    bool  bloqueado;
+    bool  calefaccionEncendida;
+    bool  ventiladorEncendido;
 };
 
 // Tipo de evento de puerta.
@@ -47,6 +51,10 @@ void estadoSetAlarma(bool activa);
 void estadoSetEspaciosLibres(int espacios);
 
 bool estadoSistemaEncendido();
+
+void estadoSetActuadores(bool calefaccion, bool ventilador);
+void estadoSetBloqueado(bool bloqueado);
+bool estadoBloqueado();
 
 // control de acceso a la puerta
 void estadoSetPuertaAbierta(bool abierta);

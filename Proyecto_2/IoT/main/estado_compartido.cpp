@@ -4,7 +4,7 @@
 
 #include "estado_compartido.h"
 
-static EstadoSistema estado = {37.5, 55.0, true, true, false, 0, false, ""};
+static EstadoSistema estado = {37.5, 55.0, true, true, false, 0, false, "", false, false, false};
 
 // Cola circular de eventos de puerta (FIFO).
 static EventoPuertaPendiente colaEventos[EVENTOS_PUERTA_CAPACIDAD];
@@ -59,6 +59,27 @@ bool estadoSistemaEncendido() {
     encendido = estado.sistemaEncendido;
     xSemaphoreGive(estadoMutex);
     return encendido;
+}
+
+void estadoSetActuadores(bool calefaccion, bool ventilador) {
+    xSemaphoreTake(estadoMutex, portMAX_DELAY);
+    estado.calefaccionEncendida = calefaccion;
+    estado.ventiladorEncendido  = ventilador;
+    xSemaphoreGive(estadoMutex);
+}
+
+void estadoSetBloqueado(bool bloqueado) {
+    xSemaphoreTake(estadoMutex, portMAX_DELAY);
+    estado.bloqueado = bloqueado;
+    xSemaphoreGive(estadoMutex);
+}
+
+bool estadoBloqueado() {
+    bool b;
+    xSemaphoreTake(estadoMutex, portMAX_DELAY);
+    b = estado.bloqueado;
+    xSemaphoreGive(estadoMutex);
+    return b;
 }
 
 // control de acceso a la puerta.

@@ -10,8 +10,10 @@
 #define SERVO_PIN          9
 #define BUZZER_PIN         6
 #define BUTTON_PIN         2
+#define LUZ_BLOQUEO_PIN    5
 
 #define RELAY_ACTIVE_LOW   true
+#define LUZ_BLOQUEO_ACTIVE_LOW false
 
 #define NUM_EGG_SLOTS      6
 extern const uint8_t limitSwitchPins[NUM_EGG_SLOTS];
@@ -32,9 +34,16 @@ void controlarLuzVentilador(float temperatura);
 void controlarAlarma(float temperatura, float humedad);
 bool alarmaEstaActiva();
 void apagarTodosLosActuadores();
+bool calefaccionActiva();
+bool ventiladorActivo();
+
+// Bloqueo fisico y control remoto
+void activarBloqueo();
+void desactivarBloqueo();
+bool forzarActuador(const char *nombre, bool encender);   // "calefaccion" | "ventilador"
 
 // Servomotor de la bandeja
-void servoAlternarPosicion();   // cambia el ángulo objetivo (izquierda <-> derecha)
+void servoAlternarPosicion();   // cambia el ángulo objetivo (izquierda - derecha)
 void servoCentrar();            // deja como objetivo la posición central
 void servoPasoSuave();          // avanza 1 grado hacia el objetivo (llamar periódicamente)
 bool servoRotando();
