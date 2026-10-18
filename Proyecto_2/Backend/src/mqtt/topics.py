@@ -16,6 +16,13 @@ ACTUADORES_ESTADO = "actuadores_estado"
 ALARMAS_CRITICA = "alarmas_critica"
 PUERTA_EVENTO = "puerta_evento"
 STATUS = "status"
+ACTUADORES_CMD = "actuadores_cmd"
+ML_ANOMALIA = "ml_anomalia"
+VISION_RESULTADO = "vision_resultado"
+CAMARA_FRAME = "camara_frame"
+SISTEMA_CMD = "sistema_cmd"
+SISTEMA_ESTADO = "sistema_estado"
+ENERGIA_CONSUMO = "energia_consumo"
 
 CATALOGO = {
     SENSORES_LECTURA: TopicSpec(
@@ -50,6 +57,27 @@ CATALOGO = {
         1,
         True,
         "Disponibilidad del nodo (online/offline) publicada por LWT.",
+    ),
+    ACTUADORES_CMD: TopicSpec(
+        "actuadores/cmd", 1, False, "Comando solicitado para un actuador."
+    ),
+    ML_ANOMALIA: TopicSpec(
+        "ml/anomalia", 1, False, "Resultado del detector de anomalías."
+    ),
+    VISION_RESULTADO: TopicSpec(
+        "vision/resultado", 1, False, "Clase y confianza detectadas en un fotograma."
+    ),
+    CAMARA_FRAME: TopicSpec(
+        "camara/frame", 0, False, "Fotograma JPEG; el backend no lo persiste."
+    ),
+    SISTEMA_CMD: TopicSpec(
+        "sistema/cmd", 1, False, "Comando para iniciar, detener o desbloquear el ciclo."
+    ),
+    SISTEMA_ESTADO: TopicSpec(
+        "sistema/estado", 1, True, "Estado vigente normal/bloqueado del sistema."
+    ),
+    ENERGIA_CONSUMO: TopicSpec(
+        "energia/consumo", 1, True, "Potencia actual y consumo acumulado en kWh."
     ),
 }
 

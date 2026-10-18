@@ -24,7 +24,118 @@ def _con_tz(fecha):
         return fecha.replace(tzinfo=timezone.utc)
     return fecha
 
+
+COLECCIONES_FASE3 = {
+    "actuadores": "actuadores_estado",
+    "ml": "ml_anomalias",
+    "vision": "vision_resultados",
+    "sistema": "sistema_eventos",
+    "energia": "energia_consumo",
+    "mqtt": "mqtt_eventos",
+}
+
 class Database(ConexionMongo):
+
+    # INGESTA MQTT FASE 3
+    def guardar_evento_fase3(self, categoria: str, evento: dict):
+        """Persiste un evento MQTT en una coleccion Fase 3 permitida."""
+        if not self._guard():
+            return None
+        nombre = COLECCIONES_FASE3.get(categoria)
+        if nombre is None:
+            log.warning("Categoria MQTT no permitida para persistencia: %s", categoria)
+            return None
+        documento = dict(evento)
+        documento.setdefault("timestamp", _ahora())
+        try:
+            resultado = self.db[nombre].insert_one(documento)
+            return resultado.inserted_id
+        except PyMongoError as exc:
+            log.error("Error al guardar evento Fase 3 (%s): %s", categoria, exc)
+            self._marcar_caida(exc)
+            return None
+
+    def obtener_estado_sistema(self, node_id: str):
+        if not self._guard() or not node_id:
+            return None
+        try:
+            return self.estado_sistema.find_one({"node_id": node_id})
+        except PyMongoError as exc:
+            log.error("Error al consultar estado del sistema: %s", exc)
+            self._marcar_caida(exc)
+            return None
+
+    def actualizar_estado_sistema(self, node_id: str, cambios: dict):
+        """Actualiza el estado vigente del nodo y devuelve el documento persistido."""
+        if not self._guard() or not node_id:
+            return None
+        valores = dict(cambios)
+        valores.pop("_id", None)
+        valores["node_id"] = node_id
+        valores["timestamp"] = valores.get("timestamp") or _ahora()
+        try:
+            self.estado_sistema.update_one(
+                {"node_id": node_id}, {"$set": valores}, upsert=True
+            )
+            return self.estado_sistema.find_one({"node_id": node_id})
+        except PyMongoError as exc:
+            log.error("Error al actualizar estado del sistema: %s", exc)
+            self._marcar_caida(exc)
+            return None
+
+    def registrar_consumo_actuadores(
+        self, node_id: str, estados: dict, potencias_w: dict, timestamp: datetime, limite_kwh: float = 0
+    ):
+        """Integra kWh desde el estado anterior hasta el instante recibido."""
+        if not self._guard() or not node_id:
+            return None
+        try:
+            previo = self.estado_energia.find_one({"node_id": node_id}) or {}
+            estados_previos = previo.get("actuadores_encendidos", {})
+            kwh = dict(previo.get("kwh_por_actuador", {}))
+            instante_previo = previo.get("timestamp")
+            if instante_previo is not None:
+                instante_previo = _con_tz(instante_previo)
+                segundos = max(0.0, (timestamp - instante_previo).total_seconds())
+                for nombre, encendido in estados_previos.items():
+                    if encendido:
+                        potencia = max(0.0, float(potencias_w.get(nombre, 0.0)))
+                        kwh[nombre] = float(kwh.get(nombre, 0.0)) + potencia * segundos / 3_600_000
+
+            estados_actuales = {str(nombre): bool(valor) for nombre, valor in estados.items()}
+            for nombre in estados_actuales:
+                kwh.setdefault(nombre, 0.0)
+            potencia_actual = sum(
+                max(0.0, float(potencias_w.get(nombre, 0.0)))
+                for nombre, encendido in estados_actuales.items()
+                if encendido
+            )
+            total_kwh = sum(float(valor) for valor in kwh.values())
+            excedido = limite_kwh > 0 and total_kwh >= limite_kwh
+            alerta_nueva = excedido and not bool(previo.get("limite_alertado"))
+            documento = {
+                "node_id": node_id,
+                "timestamp": timestamp,
+                "actuadores_encendidos": estados_actuales,
+                "potencias_w": dict(potencias_w),
+                "potencia_actual_w": round(potencia_actual, 4),
+                "kwh_por_actuador": {nombre: round(valor, 8) for nombre, valor in kwh.items()},
+                "energia_kwh": round(total_kwh, 8),
+                "limite_kwh": limite_kwh,
+                "limite_superado": excedido,
+                "limite_alertado": bool(previo.get("limite_alertado")) or alerta_nueva,
+            }
+            self.estado_energia.update_one(
+                {"node_id": node_id}, {"$set": documento}, upsert=True
+            )
+            evento = {**documento, "alerta_limite_nueva": alerta_nueva}
+            self.energia_consumo.insert_one(dict(evento))
+            return evento
+        except (PyMongoError, TypeError, ValueError) as exc:
+            log.error("Error al calcular o guardar consumo eléctrico: %s", exc)
+            if isinstance(exc, PyMongoError):
+                self._marcar_caida(exc)
+            return None
 
     # LECTURAS
     def guardar_lectura(self, lectura: dict):

@@ -26,8 +26,10 @@ class MqttPublisher:
         self._iniciado = False
         self._ultimo_error = None
         self._node_id = config.NODE_ID
+        self._ingestor = None
         self._stats = {
             "publicados": 0,
+            "recibidos": 0,
             "fallidos": 0,
             "reconexiones": 0,
             "ultimo_publicado_en": None,
@@ -80,6 +82,7 @@ class MqttPublisher:
 
         self._client.on_connect = self._on_connect
         self._client.on_disconnect = self._on_disconnect
+        self._client.on_message = self._on_message
         self._client.reconnect_delay_set(
             min_delay=config.MQTT_RECONNECT_MIN_DELAY,
             max_delay=config.MQTT_RECONNECT_MAX_DELAY,
@@ -127,6 +130,12 @@ class MqttPublisher:
                 self._conectado = True
                 self._ultimo_error = None
             log.info("Conectado al broker MQTT %s:%s", config.MQTT_HOST, config.MQTT_PORT)
+            filtro = f"{config.MQTT_TOPIC_PREFIX}/#"
+            resultado, _mid = client.subscribe(filtro, qos=1)
+            if resultado != mqtt.MQTT_ERR_SUCCESS:
+                log.error("No se pudo suscribir a %s (rc=%s).", filtro, resultado)
+            else:
+                log.info("Suscrito al contrato de topics %s", filtro)
             self.publicar_status("online", origen="conexion")
         else:
             with self._lock:
@@ -147,6 +156,21 @@ class MqttPublisher:
             )
         else:
             log.info("Desconectado del broker de forma limpia.")
+
+    def _on_message(self, client, userdata, message):
+        """Entrega mensajes entrantes al manejador Fase 3."""
+        try:
+            if self._ingestor is None:
+                from src.mqtt.ingestion import MqttIngestor
+
+                self._ingestor = MqttIngestor(self)
+            self._ingestor.procesar(message.topic, message.payload)
+            with self._lock:
+                self._stats["recibidos"] += 1
+        except Exception as exc:
+            log.exception("Error procesando mensaje MQTT %s: %s", message.topic, exc)
+            with self._lock:
+                self._stats["fallidos"] += 1
 
     # Publicación
     def publicar(self, clave: str, payload: dict, node_id: str = None) -> bool:

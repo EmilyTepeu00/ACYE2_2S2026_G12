@@ -1,4 +1,5 @@
 import os
+import json
 
 from dotenv import load_dotenv
 
@@ -29,6 +30,19 @@ def _get_str(env_name: str, default: str) -> str:
     if value is None or value.strip() == "":
         return default
     return value.strip()
+
+
+def _get_json_dict(env_name: str, default: dict) -> dict:
+    value = os.getenv(env_name)
+    if not value:
+        return default
+    try:
+        parsed = json.loads(value)
+        if not isinstance(parsed, dict):
+            raise ValueError("se esperaba un objeto JSON")
+        return {str(k): float(v) for k, v in parsed.items()}
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return default
 
 class Config:
     # Servidor Flask
@@ -63,6 +77,22 @@ class Config:
     MQTT_RECONNECT_MIN_DELAY = _get_int("MQTT_RECONNECT_MIN_DELAY", 1)
     MQTT_RECONNECT_MAX_DELAY = _get_int("MQTT_RECONNECT_MAX_DELAY", 30)
     MQTT_PUBLISH_SPLIT_SENSORS = _get_bool("MQTT_PUBLISH_SPLIT_SENSORS", True)
+
+    # Protección por visión. Los fotogramas consecutivos reducen bloqueos por falsos positivos.
+    VISION_CONFIDENCE_THRESHOLD = _get_float("VISION_CONFIDENCE_THRESHOLD", 0.80)
+    VISION_CONSECUTIVE_FRAMES = max(1, _get_int("VISION_CONSECUTIVE_FRAMES", 3))
+    SYSTEM_UNLOCK_ROLES = tuple(
+        rol.strip().lower()
+        for rol in _get_str("SYSTEM_UNLOCK_ROLES", "admin,administrador").split(",")
+        if rol.strip()
+    )
+
+    # Potencias iniciales en watts. Deben sustituirse por las medidas del prototipo.
+    ENERGY_POWER_WATTS = _get_json_dict(
+        "ENERGY_POWER_WATTS",
+        {"calefaccion": 60.0, "ventilacion": 5.0, "rotacion": 3.0, "luz": 3.0},
+    )
+    ENERGY_LIMIT_KWH = _get_float("ENERGY_LIMIT_KWH", 0.0)
 
     # Base de datos MongoDB
     MONGO_URI = _get_str("MONGO_URI", "mongodb://localhost:27017")

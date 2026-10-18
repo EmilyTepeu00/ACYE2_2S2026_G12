@@ -10,8 +10,6 @@ from src.config import config
 from src.logger import get_logger
 from src.mqtt import init as mqtt_init
 from src.mqtt import stop as mqtt_stop
-from src.serial import init as serial_init
-from src.serial import stop as serial_stop
 
 log = get_logger("app")
 
@@ -62,11 +60,9 @@ def create_app():
     def health():
         from src.db import db
         from src.mqtt import mqtt_publisher
-        from src.serial.reader import serial_reader
 
         estado = {
             "backend": "ok",
-            "serial": serial_reader.get_estado()["conectado"],
             "mqtt": mqtt_publisher.estado()["conectado"],
             "base_datos": db.disponible,
         }
@@ -90,7 +86,6 @@ def create_app():
 
     # Componentes de fondo
     mqtt_init()
-    serial_init()
 
     atexit.register(_apagar)
     log.info("Backend SmartEgg listo (nodo %s).", config.NODE_ID)
@@ -98,5 +93,4 @@ def create_app():
 
 def _apagar():
     log.info("Apagando componentes de fondo...")
-    serial_stop()
     mqtt_stop()

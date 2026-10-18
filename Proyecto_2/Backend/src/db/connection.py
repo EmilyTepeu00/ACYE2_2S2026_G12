@@ -38,6 +38,36 @@ INDICES = {
     "usuarios": [
         ([("username", ASCENDING)], {"unique": True}),
     ],
+    "actuadores_estado": [
+        ([("timestamp", DESCENDING)], {}),
+        ([("node_id", ASCENDING), ("timestamp", DESCENDING)], {}),
+    ],
+    "ml_anomalias": [
+        ([("timestamp", DESCENDING)], {}),
+        ([("node_id", ASCENDING), ("timestamp", DESCENDING)], {}),
+    ],
+    "vision_resultados": [
+        ([("timestamp", DESCENDING)], {}),
+        ([("node_id", ASCENDING), ("timestamp", DESCENDING)], {}),
+    ],
+    "sistema_eventos": [
+        ([("timestamp", DESCENDING)], {}),
+        ([("node_id", ASCENDING), ("timestamp", DESCENDING)], {}),
+    ],
+    "energia_consumo": [
+        ([("timestamp", DESCENDING)], {}),
+        ([("node_id", ASCENDING), ("timestamp", DESCENDING)], {}),
+    ],
+    "mqtt_eventos": [
+        ([("timestamp", DESCENDING)], {}),
+        ([("node_id", ASCENDING), ("topic", ASCENDING), ("timestamp", DESCENDING)], {}),
+    ],
+    "estado_sistema": [
+        ([("node_id", ASCENDING)], {"unique": True}),
+    ],
+    "estado_energia": [
+        ([("node_id", ASCENDING)], {"unique": True}),
+    ],
 }
 
 class ConexionMongo:
@@ -52,6 +82,14 @@ class ConexionMongo:
         self.operadores = None
         self.aperturas = None
         self.usuarios = None
+        self.actuadores_estado = None
+        self.ml_anomalias = None
+        self.vision_resultados = None
+        self.sistema_eventos = None
+        self.energia_consumo = None
+        self.mqtt_eventos = None
+        self.estado_sistema = None
+        self.estado_energia = None
         self._disponible = False
         self._lock = threading.Lock()
         self._reintento_activo = False
@@ -87,6 +125,14 @@ class ConexionMongo:
         self.operadores = self.db["operadores"]
         self.aperturas = self.db["aperturas_puerta"]
         self.usuarios = self.db["usuarios"]
+        self.actuadores_estado = self.db["actuadores_estado"]
+        self.ml_anomalias = self.db["ml_anomalias"]
+        self.vision_resultados = self.db["vision_resultados"]
+        self.sistema_eventos = self.db["sistema_eventos"]
+        self.energia_consumo = self.db["energia_consumo"]
+        self.mqtt_eventos = self.db["mqtt_eventos"]
+        self.estado_sistema = self.db["estado_sistema"]
+        self.estado_energia = self.db["estado_energia"]
 
         self._crear_indices()
 
