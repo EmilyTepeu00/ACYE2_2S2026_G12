@@ -129,16 +129,21 @@ class MqttIngestor:
             self._procesar_actuadores(node_id, payload)
         elif sufijo == "ml/anomalia":
             db.guardar_evento_fase3("ml", payload)
-            if self._es_anomalia(payload):
+            if not retenido and self._es_anomalia(payload):
                 self._publicar_alarma(
                     node_id, {"tipo": "anomalia_ml", "activa": True, "detalle": payload}
                 )
         elif sufijo == "vision/resultado":
             db.guardar_evento_fase3("vision", payload)
-            self._procesar_vision(node_id, payload)
+            if not retenido:
+                self._procesar_vision(node_id, payload)
         elif sufijo == "sistema/cmd":
-            db.guardar_evento_fase3("sistema", {**payload, "tipo": "comando"})
-            self._procesar_comando(node_id, payload)
+            db.guardar_evento_fase3(
+                "sistema", {**payload, "tipo": "snapshot_retenido" if retenido else "comando"}
+            )
+            # Un comando retenido representa una orden antigua, no una nueva acción.
+            if not retenido:
+                self._procesar_comando(node_id, payload)
         elif sufijo == "actuadores/cmd":
             db.guardar_evento_fase3("actuadores", {**payload, "tipo": "comando"})
         elif sufijo in {"sistema/estado", "energia/consumo", "alarmas/critica"}:
@@ -177,15 +182,20 @@ class MqttIngestor:
         estados = {}
         for nombre in config.ENERGY_POWER_WATTS:
             campos = alias.get(nombre, (nombre,))
-            valor = next((originales[campo] for campo in campos if campo in originales), False)
-            estados[nombre] = _verdadero(valor)
+            campo_estado = next((campo for campo in campos if campo in originales), None)
+            if campo_estado is not None:
+                estados[nombre] = _verdadero(originales[campo_estado])
+
+        if not estados:
+            log.warning("Estado MQTT de actuadores sin estados reconocidos para %s.", node_id)
+            return
 
         consumo = db.registrar_consumo_actuadores(
             node_id,
             estados,
             config.ENERGY_POWER_WATTS,
             payload["timestamp"],
-            limite_kwh=config.ENERGY_LIMIT_KWH,
+            limite_kwh=config.ENERGY_LIMIT_KWH_PER_CYCLE,
         )
         if consumo is None:
             return
@@ -196,8 +206,9 @@ class MqttIngestor:
                 {
                     "tipo": "consumo_electrico",
                     "activa": True,
-                    "energia_kwh": consumo["energia_kwh"],
-                    "limite_kwh": consumo["limite_kwh"],
+                    "energia_ciclo_kwh": consumo["energia_ciclo_kwh"],
+                    "limite_ciclo_kwh": consumo["limite_ciclo_kwh"],
+                    "energia_historica_kwh": consumo["energia_kwh"],
                 }
             )
 
@@ -227,7 +238,18 @@ class MqttIngestor:
             if estado.get("bloqueado"):
                 log.warning("No se inicia el ciclo de %s: el sistema está bloqueado.", node_id)
                 return
+            if estado.get("ciclo_activo"):
+                log.warning("Se ignora inicio duplicado del ciclo de %s.", node_id)
+                return
             self._fotogramas_objeto[node_id] = 0
+            consumo = db.iniciar_ciclo_energia(
+                node_id,
+                datetime.now(timezone.utc),
+                config.ENERGY_POWER_WATTS,
+                limite_kwh=config.ENERGY_LIMIT_KWH_PER_CYCLE,
+            )
+            if consumo is not None:
+                self.publicador.publicar(topics.ENERGIA_CONSUMO, consumo, node_id=node_id)
             self._guardar_y_publicar_estado(
                 node_id, {"ciclo_activo": True, "estado": "normal", "bloqueado": False}
             )

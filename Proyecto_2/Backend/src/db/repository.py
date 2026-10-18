@@ -84,35 +84,52 @@ class Database(ConexionMongo):
             return None
 
     def registrar_consumo_actuadores(
-        self, node_id: str, estados: dict, potencias_w: dict, timestamp: datetime, limite_kwh: float = 0
+        self, node_id: str, estados: dict, potencias_w: dict, timestamp: datetime,
+        limite_kwh: float = 0,
     ):
-        """Integra kWh desde el estado anterior hasta el instante recibido."""
+        """Integra consumo histórico y del ciclo actual hasta el instante recibido."""
         if not self._guard() or not node_id:
             return None
         try:
             previo = self.estado_energia.find_one({"node_id": node_id}) or {}
+            instante_previo = _con_tz(previo.get("timestamp"))
+            if instante_previo and timestamp < instante_previo:
+                log.warning(
+                    "Estado de actuadores antiguo descartado para %s (%s < %s)",
+                    node_id, timestamp, instante_previo,
+                )
+                return None
+
             estados_previos = previo.get("actuadores_encendidos", {})
             kwh = dict(previo.get("kwh_por_actuador", {}))
-            instante_previo = previo.get("timestamp")
+            kwh_ciclo = dict(previo.get("kwh_ciclo_por_actuador", {}))
             if instante_previo is not None:
-                instante_previo = _con_tz(instante_previo)
                 segundos = max(0.0, (timestamp - instante_previo).total_seconds())
                 for nombre, encendido in estados_previos.items():
                     if encendido:
                         potencia = max(0.0, float(potencias_w.get(nombre, 0.0)))
-                        kwh[nombre] = float(kwh.get(nombre, 0.0)) + potencia * segundos / 3_600_000
+                        incremento = potencia * segundos / 3_600_000
+                        kwh[nombre] = float(kwh.get(nombre, 0.0)) + incremento
+                        if previo.get("inicio_ciclo") is not None:
+                            kwh_ciclo[nombre] = float(kwh_ciclo.get(nombre, 0.0)) + incremento
 
-            estados_actuales = {str(nombre): bool(valor) for nombre, valor in estados.items()}
+            estados_actuales = dict(estados_previos)
+            estados_actuales.update(
+                {str(nombre): bool(valor) for nombre, valor in estados.items()}
+            )
             for nombre in estados_actuales:
                 kwh.setdefault(nombre, 0.0)
+                kwh_ciclo.setdefault(nombre, 0.0)
             potencia_actual = sum(
                 max(0.0, float(potencias_w.get(nombre, 0.0)))
                 for nombre, encendido in estados_actuales.items()
                 if encendido
             )
             total_kwh = sum(float(valor) for valor in kwh.values())
-            excedido = limite_kwh > 0 and total_kwh >= limite_kwh
-            alerta_nueva = excedido and not bool(previo.get("limite_alertado"))
+            total_ciclo_kwh = sum(float(valor) for valor in kwh_ciclo.values())
+            ciclo_activo = previo.get("inicio_ciclo") is not None
+            excedido = ciclo_activo and limite_kwh > 0 and total_ciclo_kwh >= limite_kwh
+            alerta_nueva = excedido and not bool(previo.get("limite_ciclo_alertado"))
             documento = {
                 "node_id": node_id,
                 "timestamp": timestamp,
@@ -121,9 +138,14 @@ class Database(ConexionMongo):
                 "potencia_actual_w": round(potencia_actual, 4),
                 "kwh_por_actuador": {nombre: round(valor, 8) for nombre, valor in kwh.items()},
                 "energia_kwh": round(total_kwh, 8),
-                "limite_kwh": limite_kwh,
-                "limite_superado": excedido,
-                "limite_alertado": bool(previo.get("limite_alertado")) or alerta_nueva,
+                "kwh_ciclo_por_actuador": {
+                    nombre: round(valor, 8) for nombre, valor in kwh_ciclo.items()
+                },
+                "energia_ciclo_kwh": round(total_ciclo_kwh, 8),
+                "inicio_ciclo": previo.get("inicio_ciclo"),
+                "limite_ciclo_kwh": limite_kwh,
+                "limite_ciclo_superado": excedido,
+                "limite_ciclo_alertado": bool(previo.get("limite_ciclo_alertado")) or alerta_nueva,
             }
             self.estado_energia.update_one(
                 {"node_id": node_id}, {"$set": documento}, upsert=True
@@ -135,6 +157,65 @@ class Database(ConexionMongo):
             log.error("Error al calcular o guardar consumo eléctrico: %s", exc)
             if isinstance(exc, PyMongoError):
                 self._marcar_caida(exc)
+            return None
+
+    def iniciar_ciclo_energia(
+        self, node_id: str, timestamp: datetime, potencias_w: dict, limite_kwh: float = 0
+    ):
+        """Cierra el intervalo previo y reinicia solo los contadores del ciclo."""
+        if not self._guard() or not node_id:
+            return None
+        try:
+            previo = self.estado_energia.find_one({"node_id": node_id}) or {}
+            kwh = dict(previo.get("kwh_por_actuador", {}))
+            instante_previo = _con_tz(previo.get("timestamp"))
+            inicio_ciclo = max(timestamp, instante_previo) if instante_previo else timestamp
+            if instante_previo and timestamp < instante_previo:
+                log.warning(
+                    "Inicio de ciclo de %s ajustado a la última marca de energía (%s)",
+                    node_id, instante_previo,
+                )
+            if instante_previo and timestamp >= instante_previo:
+                segundos = (timestamp - instante_previo).total_seconds()
+                for nombre, encendido in previo.get("actuadores_encendidos", {}).items():
+                    if encendido:
+                        potencia = max(0.0, float(potencias_w.get(nombre, 0.0)))
+                        kwh[nombre] = float(kwh.get(nombre, 0.0)) + potencia * segundos / 3_600_000
+            for nombre in previo.get("actuadores_encendidos", {}):
+                kwh.setdefault(nombre, 0.0)
+            estados = dict(previo.get("actuadores_encendidos", {}))
+            potencia_actual = sum(
+                max(0.0, float(potencias_w.get(nombre, 0.0)))
+                for nombre, encendido in estados.items()
+                if encendido
+            )
+            cambios = {
+                "node_id": node_id,
+                "timestamp": inicio_ciclo,
+                "actuadores_encendidos": estados,
+                "potencias_w": dict(potencias_w),
+                "potencia_actual_w": round(potencia_actual, 4),
+                "kwh_por_actuador": {nombre: round(valor, 8) for nombre, valor in kwh.items()},
+                "energia_kwh": round(sum(float(valor) for valor in kwh.values()), 8),
+                "inicio_ciclo": inicio_ciclo,
+                "energia_ciclo_kwh": 0.0,
+                "kwh_ciclo_por_actuador": {
+                    nombre: 0.0 for nombre in previo.get("actuadores_encendidos", {})
+                },
+                "limite_ciclo_kwh": limite_kwh,
+                "limite_ciclo_superado": False,
+                "limite_ciclo_alertado": False,
+            }
+            self.estado_energia.update_one(
+                {"node_id": node_id}, {"$set": cambios}, upsert=True
+            )
+            evento = {**previo, **cambios, "alerta_limite_nueva": False}
+            evento.pop("_id", None)
+            self.energia_consumo.insert_one(dict(evento))
+            return evento
+        except PyMongoError as exc:
+            log.error("Error al iniciar ciclo de energía: %s", exc)
+            self._marcar_caida(exc)
             return None
 
     # LECTURAS

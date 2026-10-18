@@ -1,5 +1,6 @@
 import os
 import json
+import math
 
 from dotenv import load_dotenv
 
@@ -40,7 +41,10 @@ def _get_json_dict(env_name: str, default: dict) -> dict:
         parsed = json.loads(value)
         if not isinstance(parsed, dict):
             raise ValueError("se esperaba un objeto JSON")
-        return {str(k): float(v) for k, v in parsed.items()}
+        valores = {str(k): float(v) for k, v in parsed.items()}
+        if any(not math.isfinite(v) or v < 0 for v in valores.values()):
+            raise ValueError("las potencias deben ser valores finitos no negativos")
+        return valores
     except (TypeError, ValueError, json.JSONDecodeError):
         return default
 
@@ -57,7 +61,7 @@ class Config:
     NODE_ID = _get_str("NODE_ID", "incubadora-01")
 
     # Comunicación serial con el Arduino
-    SERIAL_ENABLED = _get_bool("SERIAL_ENABLED", True)
+    SERIAL_ENABLED = _get_bool("SERIAL_ENABLED", False)
     SERIAL_PORT = _get_str("SERIAL_PORT", "/dev/ttyUSB0")
     SERIAL_BAUDRATE = _get_int("SERIAL_BAUDRATE", 9600)
     SERIAL_TIMEOUT = _get_float("SERIAL_TIMEOUT", 1)
@@ -92,7 +96,12 @@ class Config:
         "ENERGY_POWER_WATTS",
         {"calefaccion": 60.0, "ventilacion": 5.0, "rotacion": 3.0, "luz": 3.0},
     )
-    ENERGY_LIMIT_KWH = _get_float("ENERGY_LIMIT_KWH", 0.0)
+    # Compatibilidad con el nombre anterior mientras se actualizan los .env locales.
+    ENERGY_LIMIT_KWH_PER_CYCLE = _get_float(
+        "ENERGY_LIMIT_KWH_PER_CYCLE", _get_float("ENERGY_LIMIT_KWH", 0.0)
+    )
+    if not math.isfinite(ENERGY_LIMIT_KWH_PER_CYCLE) or ENERGY_LIMIT_KWH_PER_CYCLE < 0:
+        ENERGY_LIMIT_KWH_PER_CYCLE = 0.0
 
     # Base de datos MongoDB
     MONGO_URI = _get_str("MONGO_URI", "mongodb://localhost:27017")

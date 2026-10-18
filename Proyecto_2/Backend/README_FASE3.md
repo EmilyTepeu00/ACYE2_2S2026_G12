@@ -1,6 +1,6 @@
 # Backend Fase 3: MQTT, MongoDB y energía
 
-El backend recibe los mensajes bajo `smartegg/{node_id}/#`, persiste los eventos de Fase 3 y publica estado de bloqueo, consumo y alarmas. El lector serial del backend no se inicia en esta fase; la entrada de datos debe llegar por MQTT desde el puente o el nodo WiFi.
+El backend recibe los mensajes bajo `smartegg/{node_id}/#`, persiste los eventos de Fase 3 y publica estado de bloqueo, consumo y alarmas. La lectura serial del backend está deshabilitada por defecto; la entrada de datos debe llegar por MQTT desde el puente o el nodo WiFi. El control de ciclo y actuadores no tiene rutas REST: la interfaz lo envía por MQTT. Se conservan rutas REST heredadas de Fase 2 para consultas y administración, no como canal de control del hardware.
 
 ## Topics consumidos
 
@@ -16,12 +16,12 @@ Todos los mensajes de aplicación usan objetos JSON UTF-8. El backend acepta `ti
 | `actuadores/cmd` | actuador y acción | Guarda el comando para trazabilidad. |
 | `status` | estado de conexión del nodo | Colección `mqtt_eventos`. |
 
-Los mensajes retenidos de sensores se consideran el último snapshot conocido y no se insertan como nuevas muestras históricas al reiniciar o reconectar el backend. Los estados retenidos de actuadores sí se procesan para restaurar el estado de energía. Los fotogramas `camara/frame` no se guardan en MongoDB porque son binarios y el resultado procesado llega por `vision/resultado`.
+Los mensajes retenidos de sensores se consideran el último snapshot conocido y no se insertan como nuevas muestras históricas al reiniciar o reconectar el backend. Los estados retenidos de actuadores sí se procesan para restaurar el estado de energía. Los comandos `sistema/cmd` y resultados retenidos de ML/visión se guardan para trazabilidad, pero no disparan acciones ni alarmas: un mensaje viejo no debe reiniciar un ciclo o provocar un bloqueo al reconectarse. Los fotogramas `camara/frame` no se guardan en MongoDB porque son binarios y el resultado procesado llega por `vision/resultado`.
 
 ## Topics publicados
 
 - `sistema/estado`: estado vigente con `estado`, `bloqueado`, `ciclo_activo`, `motivo` y `timestamp`. Se publica retenido para que el nodo y la página recuperen el bloqueo al reconectarse.
-- `energia/consumo`: `potencia_actual_w`, `energia_kwh`, `kwh_por_actuador`, `actuadores_encendidos` y límite configurado.
+- `energia/consumo`: `potencia_actual_w`, acumulado histórico `energia_kwh`, acumulado del ciclo `energia_ciclo_kwh`, valores por actuador y límite por ciclo.
 - `alarmas/critica`: alarmas de umbral, ML, visión o consumo.
 
 Ejemplo de desbloqueo aceptado:
@@ -50,9 +50,15 @@ En cada nuevo estado de actuadores se integra el estado anterior durante el inte
 kWh = potencia_W × segundos_encendido / 3 600 000
 ```
 
-El valor acumulado se guarda por actuador y para el nodo, incluso después de reiniciar el backend. La potencia actual es la suma de los watts configurados para los actuadores encendidos. Al llegar a `ENERGY_LIMIT_KWH` (si es mayor que cero), se publica una sola alarma de consumo por nodo; el umbral actual compara el acumulado histórico y no se reinicia automáticamente por ciclo o por día.
+El acumulado histórico se guarda por actuador y para el nodo, incluso después de reiniciar el backend. Al recibir `sistema/cmd` con `accion: iniciar`, el contador del ciclo se reinicia sin borrar ese historial. `ENERGY_LIMIT_KWH_PER_CYCLE` (si es mayor que cero) compara el acumulado del ciclo y publica una sola alarma por ciclo al alcanzar el límite. La potencia actual es la suma de los watts configurados para los actuadores encendidos.
 
-`ENERGY_POWER_WATTS` y `ENERGY_LIMIT_KWH` son valores provisionales para facilitar el arranque. Sustituir las potencias por las medidas reales del prototipo que entregue Integrante 1 y acordar la ventana del límite antes de usar la alerta en la calificación. Si los estados MQTT llegan espaciados, la estimación asume que el estado anterior se mantuvo durante todo el intervalo.
+`ENERGY_POWER_WATTS` son valores provisionales, no mediciones del prototipo. Integrante 1 debe reemplazarlos por lecturas de placa o mediciones de consumo y documentar la fuente. `ENERGY_LIMIT_KWH_PER_CYCLE` también es provisional y debe acordarse con el equipo antes de evaluar la alerta. Si los estados MQTT llegan espaciados, la estimación asume que el estado anterior se mantuvo durante todo el intervalo. Los estados con una marca de tiempo anterior al último estado procesado se descartan para no retroceder el contador.
+
+## Consultas MongoDB para revisión
+
+La persistencia se mantiene en MongoDB de acuerdo con la autorización del auxiliar. `tools/inicializar_mongodb_fase3.js` prepara de forma idempotente las colecciones e índices; se ejecuta desde la carpeta `Proyecto_2/Backend` con `mongosh "mongodb://<host>:27017" tools/inicializar_mongodb_fase3.js`. El backend también crea los índices al iniciar.
+
+`tools/consultas_fase3.mongodb.js` contiene ejemplos listos para ejecutar con `mongosh` sobre la base `smartegg`: lecturas recientes y resumen diario, eventos de actuadores, anomalías, resultados de visión, bloqueos y último consumo por nodo. Los documentos de `energia_consumo` son snapshots acumulados; para el valor actual se consulta el más reciente y no se suman entre sí. El modelo y las colecciones de Fase 3 están documentados en `Proyecto_2/Docs/modelo-de-datos-fase3.md`.
 
 ## Colecciones MongoDB
 

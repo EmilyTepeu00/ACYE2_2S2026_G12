@@ -1,4 +1,4 @@
-# Backend SmartEgg: API REST + cliente MQTT + lector serial
+# Backend SmartEgg: consumidor MQTT de Fase 3, persistencia Mongo y API heredada; serial desactivado
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
