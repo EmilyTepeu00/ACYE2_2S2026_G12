@@ -4,11 +4,11 @@ El backend recibe los mensajes bajo `smartegg/{node_id}/#`, persiste los eventos
 
 ## Topics consumidos
 
-Todos los mensajes de aplicación usan objetos JSON UTF-8. El backend acepta `timestamp` ISO-8601 o epoch; si no viene, asigna la hora UTC de recepción.
+Todos los mensajes de aplicación usan objetos JSON UTF-8. El backend acepta `timestamp` ISO-8601 o epoch; si no viene, asigna la hora UTC de recepción. El `node_id` del topic es la fuente de verdad; si no coincide con el del payload, se registra el dato recibido y se usa el del topic. Para lecturas completas se aceptan `temperatura`/`humedad` o los alias `temp`/`hum`; temperaturas fuera de -40 a 100 °C y humedades fuera de 0 a 100 % se descartan.
 
 | Topic | Campos esperados | Persistencia / acción |
 | --- | --- | --- |
-| `sensores/lectura` | `temperatura`, `humedad`, estado y `timestamp` | Colección `lecturas`; publica alarma si `alarma` es verdadero. |
+| `sensores/lectura` | `temperatura` (o `temp`), `humedad` (o `hum`), estado y `timestamp` | Colección `lecturas`; publica alarma si `alarma` es verdadero. También integra energía si la lectura trae estados de actuadores. |
 | `actuadores/estado` | `calefaccion`, `ventilacion`, `rotacion` (booleanos); también acepta el objeto `actuadores` | Guarda el estado y actualiza energía. |
 | `ml/anomalia` | `anomalia` o `es_anomalia`, puntaje y detalles | Colección `ml_anomalias`; si es anómalo publica `alarmas/critica`. |
 | `vision/resultado` | `clase`, `confianza` | Colección `vision_resultados`; aplica la política de bloqueo. |
@@ -16,7 +16,7 @@ Todos los mensajes de aplicación usan objetos JSON UTF-8. El backend acepta `ti
 | `actuadores/cmd` | actuador y acción | Guarda el comando para trazabilidad. |
 | `status` | estado de conexión del nodo | Colección `mqtt_eventos`. |
 
-Los fotogramas `camara/frame` se consumen a nivel del broker, pero no se guardan en MongoDB porque son binarios y el resultado procesado llega por `vision/resultado`.
+Los mensajes retenidos de sensores se consideran el último snapshot conocido y no se insertan como nuevas muestras históricas al reiniciar o reconectar el backend. Los estados retenidos de actuadores sí se procesan para restaurar el estado de energía. Los fotogramas `camara/frame` no se guardan en MongoDB porque son binarios y el resultado procesado llega por `vision/resultado`.
 
 ## Topics publicados
 
@@ -40,7 +40,7 @@ El rol debe estar en `SYSTEM_UNLOCK_ROLES`. El mensaje JSON por sí solo no prue
 
 El ciclo inicia con `sistema/cmd` y acción `iniciar`. Si el ciclo está activo, se cuentan los resultados consecutivos de clase `objeto_extrano` cuya confianza sea mayor o igual a `VISION_CONFIDENCE_THRESHOLD`. Una clasificación distinta o por debajo del umbral reinicia el contador. Al alcanzar `VISION_CONSECUTIVE_FRAMES`, se persiste el motivo, se marca el sistema como bloqueado y se publica `sistema/estado` retenido. Un comando `desbloquear` no autorizado se registra como rechazado y no cambia el estado.
 
-Valores iniciales configurables: umbral de confianza `0.80`, tres fotogramas consecutivos y roles `admin,administrador`.
+Valores iniciales configurables: umbral de confianza `0.80` (también acepta escalas de 0 a 100), tres fotogramas consecutivos y roles `admin,administrador`.
 
 ## Cálculo de consumo
 

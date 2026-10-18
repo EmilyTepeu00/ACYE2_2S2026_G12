@@ -164,7 +164,9 @@ class MqttPublisher:
                 from src.mqtt.ingestion import MqttIngestor
 
                 self._ingestor = MqttIngestor(self)
-            self._ingestor.procesar(message.topic, message.payload)
+            self._ingestor.procesar(
+                message.topic, message.payload, retenido=bool(message.retain)
+            )
             with self._lock:
                 self._stats["recibidos"] += 1
         except Exception as exc:

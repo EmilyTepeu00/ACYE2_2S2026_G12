@@ -1,6 +1,7 @@
 """Ingesta MQTT, persistencia Fase 3 y política de bloqueo por visión."""
 
 import json
+import math
 import threading
 from datetime import datetime, timezone
 
@@ -47,7 +48,7 @@ class MqttIngestor:
         self._lock = threading.RLock()
         self._fotogramas_objeto = {}
 
-    def procesar(self, topic: str, raw_payload: bytes):
+    def procesar(self, topic: str, raw_payload: bytes, retenido: bool = False):
         partes = topic.split("/")
         prefijo = config.MQTT_TOPIC_PREFIX
         if len(partes) < 3 or partes[0] != prefijo:
@@ -70,24 +71,65 @@ class MqttIngestor:
             return
 
         payload = dict(payload)
-        payload["node_id"] = payload.get("node_id") or node_id
+        node_id_en_payload = payload.get("node_id")
+        if node_id_en_payload and str(node_id_en_payload) != node_id:
+            log.warning(
+                "node_id del payload (%s) no coincide con el del topic (%s); se usa el topic.",
+                node_id_en_payload,
+                node_id,
+            )
+            payload["node_id_payload"] = node_id_en_payload
+        payload["node_id"] = node_id
         payload["timestamp"] = _timestamp(payload)
         payload["topic"] = topic
+        payload["retenido"] = retenido
 
         if sufijo == "sensores/lectura":
-            db.guardar_lectura(payload)
-            if _verdadero(payload.get("alarma")):
+            payload.setdefault("temperatura", payload.get("temp"))
+            payload.setdefault("humedad", payload.get("hum"))
+            try:
+                temperatura = float(payload["temperatura"])
+                humedad = float(payload["humedad"])
+            except (KeyError, TypeError, ValueError):
+                log.warning("Lectura sin temperatura/humedad numéricas descartada en %s", topic)
+                return
+            if (
+                not math.isfinite(temperatura)
+                or not math.isfinite(humedad)
+                or not -40 <= temperatura <= 100
+                or not 0 <= humedad <= 100
+            ):
+                log.warning("Lectura fuera del rango físico descartada en %s", topic)
+                return
+            payload["temperatura"] = temperatura
+            payload["humedad"] = humedad
+            # Una lectura retenida es el último estado conocido, no una nueva muestra
+            # histórica. Se evita duplicarla cada vez que el backend se reconecta.
+            if retenido:
+                db.guardar_evento_fase3("mqtt", {**payload, "tipo": "snapshot_retenido"})
+            else:
+                db.guardar_lectura(payload)
+            if not retenido and _verdadero(payload.get("alarma")):
                 self._publicar_alarma(
                     node_id, {"tipo": "umbral_sensor", "activa": True, "lectura": payload}
                 )
+            if not retenido and any(
+                campo in payload
+                for campo in (
+                    "calefaccion", "calentador", "heater", "ventilacion",
+                    "ventilador", "fan", "rotacion", "motor", "volteo",
+                )
+            ):
+                self._procesar_actuadores(node_id, payload)
         elif sufijo in {"sensores/temperatura", "sensores/humedad"}:
-            db.guardar_evento_fase3("mqtt", payload)
+            if not retenido:
+                db.guardar_evento_fase3("mqtt", payload)
         elif sufijo == "actuadores/estado":
             db.guardar_evento_fase3("actuadores", payload)
             self._procesar_actuadores(node_id, payload)
         elif sufijo == "ml/anomalia":
             db.guardar_evento_fase3("ml", payload)
-            if _verdadero(payload.get("anomalia", payload.get("es_anomalia", False))):
+            if self._es_anomalia(payload):
                 self._publicar_alarma(
                     node_id, {"tipo": "anomalia_ml", "activa": True, "detalle": payload}
                 )
@@ -114,6 +156,14 @@ class MqttIngestor:
         }
         db.guardar_evento_fase3("sistema", {**mensaje, "tipo_evento": "alarma"})
         self.publicador.publicar_alarma(mensaje, node_id=node_id)
+
+    @staticmethod
+    def _es_anomalia(payload: dict) -> bool:
+        for campo in ("anomalia", "es_anomalia", "anomaly", "is_anomaly"):
+            if campo in payload:
+                return _verdadero(payload[campo])
+        resultado = str(payload.get("resultado") or payload.get("clase") or "").strip().lower()
+        return resultado in {"anomalia", "anomaly", "anomalous", "atipico", "atípico"}
 
     def _procesar_actuadores(self, node_id: str, payload: dict):
         originales = payload.get("actuadores")
@@ -229,16 +279,26 @@ class MqttIngestor:
             log.warning("Acción sistema/cmd desconocida: %s", accion)
 
     def _procesar_vision(self, node_id: str, payload: dict):
-        etiqueta = str(payload.get("clase") or payload.get("label") or "").strip().lower()
-        confianza = payload.get("confianza", payload.get("confidence", payload.get("probabilidad", 0)))
+        etiqueta = str(
+            payload.get("clase") or payload.get("label") or payload.get("resultado") or ""
+        ).strip().lower()
+        confianza = payload.get(
+            "confianza",
+            payload.get("confidence", payload.get("probabilidad", payload.get("score", 0))),
+        )
         try:
             confianza = float(confianza)
         except (TypeError, ValueError):
             confianza = 0.0
+        if 1 < confianza <= 100:
+            confianza /= 100
+        if not 0 <= confianza <= 1:
+            log.warning("Confianza de visión inválida (%s); se ignora el resultado.", confianza)
+            confianza = 0
 
         objeto_extrano = etiqueta in {
             "objeto_extrano", "objeto extraño", "objeto-estrano", "objeto_extraño",
-            "foreign_object", "extraño"
+            "foreign_object", "extraño", "objeto_ajeno", "objeto_no_huevo",
         }
         with self._lock:
             if objeto_extrano and confianza >= config.VISION_CONFIDENCE_THRESHOLD:
