@@ -57,7 +57,7 @@ def _texto(valor):
             valor.get("descripcion")
             or valor.get("mensaje")
             or valor.get("tipo")
-            or json.dumps(valor, ensure_ascii=False)
+            or json.dumps(valor, ensure_ascii=False, default=str)
         )
     return "" if valor is None else str(valor)
 
@@ -69,6 +69,13 @@ def _es_anomalia(doc):
             return str(valor).lower() in ("1", "true", "on", "si", "yes")
     resultado = str(_buscar(doc, ["resultado", "clase", "label"]) or "").lower()
     return resultado in ("anomalia", "anomaly", "anomalous", "atipico", "atípico")
+
+
+def _descripcion_evento(doc):
+    """Texto corto y legible para la tabla de bloqueos y alarmas"""
+    if doc.get("tipo") == "anomalia_ml":
+        return "El modelo ML marcó la lectura como anómala"
+    return _texto(doc.get("motivo") or doc.get("detalle") or doc.get("accion"))
 
 
 def _listar(coleccion, convertir, orden_ascendente=True, limite_defecto=500):
@@ -180,7 +187,7 @@ def eventos():
             "timestamp": _iso(d.get("timestamp")),
             "tipo": d.get("tipo"),
             "categoria": d.get("tipo_evento") or "evento",
-            "descripcion": _texto(d.get("motivo") or d.get("detalle") or d.get("accion")),
+            "descripcion": _descripcion_evento(d),
         },
         orden_ascendente=False,
         limite_defecto=50,
