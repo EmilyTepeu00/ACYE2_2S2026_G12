@@ -70,8 +70,8 @@ services:
     networks: [smartegg_net]
 
     # Nodo fisico
-    #devices:
-    #  - "${SERIAL_PORT}:${SERIAL_PORT}"
+    devices:
+      - "${SERIAL_PORT}:${SERIAL_PORT}"
 
   # Grafana
   grafana:

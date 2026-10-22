@@ -4,7 +4,7 @@ import mqtt from "mqtt";
 function urlPorDefecto() {
   if (typeof window === "undefined") return "ws://localhost:9001";
   const esquema = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${esquema}// ${window.location.host}/mqtt`;
+  return `${esquema}//${window.location.host}/mqtt`;
 }
 
 export const MQTT_WS_URL = import.meta.env.VITE_MQTT_WS_URL || urlPorDefecto();
