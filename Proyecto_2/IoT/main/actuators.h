@@ -9,6 +9,7 @@
 #define RELAY_FAN_PIN      8
 #define SERVO_PIN          9
 #define BUZZER_PIN         6
+#define BUZZER_FRECUENCIA  2000  // Hz; tone() suena con buzzer activo o pasivo
 #define BUTTON_PIN         2
 #define LUZ_BLOQUEO_PIN    5
 

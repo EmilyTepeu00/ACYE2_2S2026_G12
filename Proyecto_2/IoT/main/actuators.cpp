@@ -80,7 +80,7 @@ void actuadoresInit() {
 
   escribirRele(RELAY_LUZ_PIN, false);
   escribirRele(RELAY_FAN_PIN, false);
-  digitalWrite(BUZZER_PIN, LOW);
+  noTone(BUZZER_PIN);
   digitalWrite(LUZ_BLOQUEO_PIN, LUZ_BLOQUEO_ACTIVE_LOW ? HIGH : LOW);
 
   servoBandeja.attach(SERVO_PIN);
@@ -120,10 +120,10 @@ void controlarAlarma(float temperatura, float humedad) {
 
   if (condicionCritica && !alarmaActiva) {
     alarmaActiva = true;
-    digitalWrite(BUZZER_PIN, HIGH);
+    tone(BUZZER_PIN, BUZZER_FRECUENCIA);
   } else if (!condicionCritica && alarmaActiva) {
     alarmaActiva = false;
-    digitalWrite(BUZZER_PIN, LOW);
+    noTone(BUZZER_PIN);
   }
 }
 
@@ -134,7 +134,7 @@ bool alarmaEstaActiva() {
 void apagarTodosLosActuadores() {
   escribirRele(RELAY_LUZ_PIN, false);
   escribirRele(RELAY_FAN_PIN, false);
-  digitalWrite(BUZZER_PIN, LOW);
+  noTone(BUZZER_PIN);
   alarmaActiva = false;
   overrideLuzActivo = false;
   overrideFanActivo = false;
@@ -155,13 +155,13 @@ void activarBloqueo() {
   escribirRele(RELAY_LUZ_PIN, false);
   escribirRele(RELAY_FAN_PIN, false);
   servoCentrar();
-  digitalWrite(BUZZER_PIN, HIGH);
+  tone(BUZZER_PIN, BUZZER_FRECUENCIA);
   digitalWrite(LUZ_BLOQUEO_PIN, LUZ_BLOQUEO_ACTIVE_LOW ? LOW : HIGH);
   alarmaActiva = true;
 }
 
 void desactivarBloqueo() {
-  digitalWrite(BUZZER_PIN, LOW);
+  noTone(BUZZER_PIN);
   digitalWrite(LUZ_BLOQUEO_PIN, LUZ_BLOQUEO_ACTIVE_LOW ? HIGH : LOW);
   alarmaActiva = false;
 }
