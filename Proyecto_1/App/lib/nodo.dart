@@ -12,6 +12,25 @@ class Evento {
   final DateTime hora;
 }
 
+// Lectura que el nodo manda en la línea DATOS (IoT/main/bluetooth.cpp).
+class Datos {
+  const Datos(this.temperatura, this.humedad, this.encendido, this.alarma, this.espaciosLibres);
+  final double temperatura;
+  final double humedad;
+  final bool encendido;
+  final bool alarma;
+  final int espaciosLibres;
+
+  // "DATOS 37.5 55.0 1 0 12" -> Datos; null si la línea viene mal.
+  static Datos? parse(String linea) {
+    final p = linea.split(' ');
+    if (p.length != 6) return null;
+    final t = double.tryParse(p[1]), h = double.tryParse(p[2]), esp = int.tryParse(p[5]);
+    if (t == null || h == null || esp == null) return null;
+    return Datos(t, h, p[3] == '1', p[4] == '1', esp);
+  }
+}
+
 // Mensaje legible para cada respuesta de error del firmware (IoT/main/bluetooth.h).
 const _errores = {
   'ERR OPERADOR': 'El nodo no reconoce a este operador.',
@@ -35,6 +54,7 @@ class Nodo extends ChangeNotifier {
   bool conectando = false;
   bool esperando = false;
   bool? puertaAbierta; // null = aún no se sabe
+  Datos? datos; // null = aún no llegó ninguna lectura
   final registro = <Evento>[];
 
   // Último error para mostrar como aviso; la pantalla lo consume.
@@ -130,6 +150,10 @@ class Nodo extends ChangeNotifier {
       case 'ESTADO CERRADA':
         puertaAbierta = false;
       default:
+        if (linea.startsWith('DATOS ')) {
+          datos = Datos.parse(linea) ?? datos;
+          break;
+        }
         final error = _errores[linea];
         if (error == null) return; // otra salida del nodo: se ignora
         _terminarEspera();
@@ -156,6 +180,7 @@ class Nodo extends ChangeNotifier {
     _buffer = '';
     esperando = false;
     puertaAbierta = null;
+    datos = null;
     if (estaba) _agregar('Conexión cerrada', error: true);
     notifyListeners();
   }

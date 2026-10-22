@@ -8,6 +8,9 @@
 
 #define BT_LINEA_MAX 32
 
+// 1 = tambien acepta los comandos desde el Monitor Serie (USB), para probar sin Bluetooth.
+#define BT_PRUEBA_USB 0
+
 void bluetoothInit();
 
 // No bloquea: procesa lo que haya llegado.

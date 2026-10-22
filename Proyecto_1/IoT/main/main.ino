@@ -48,7 +48,7 @@ static void TareaPuerta(void *pvParameters);
 #define STACK_SERVO     256
 #define STACK_LCD       320
 #define STACK_SERIAL    320
-#define STACK_PUERTA    448   // +64 por el parser de comandos Bluetooth
+#define STACK_PUERTA    512   // +128 por el parser Bluetooth y la respuesta DATOS (print de float)
 
 static void crearTarea(TaskFunction_t fn, const char *nombre,
                        uint16_t stack, UBaseType_t prioridad) {

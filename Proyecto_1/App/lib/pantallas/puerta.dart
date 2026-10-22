@@ -65,6 +65,10 @@ class _PantallaPuertaState extends State<PantallaPuerta> {
                   const Text('Abra o cierre la incubadora por Bluetooth.', style: TextStyle(color: C.tinta2, fontSize: 14)),
                   const SizedBox(height: 22),
                   _TarjetaPuerta(nodo: _nodo, usuario: widget.usuario),
+                  if (_nodo.datos != null) ...[
+                    const SizedBox(height: 16),
+                    _TarjetaIncubadora(datos: _nodo.datos!),
+                  ],
                   const SizedBox(height: 16),
                   _TarjetaConexion(nodo: _nodo),
                   if (_nodo.registro.isNotEmpty) ...[
@@ -185,6 +189,53 @@ class _TarjetaPuerta extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(color: C.tenue, fontSize: 12),
         ),
+      ]),
+    );
+  }
+}
+
+class _TarjetaIncubadora extends StatelessWidget {
+  const _TarjetaIncubadora({required this.datos});
+  final Datos datos;
+
+  @override
+  Widget build(BuildContext context) {
+    final (estado, color) = !datos.encendido
+        ? ('Apagado', C.tenue)
+        : datos.alarma
+            ? ('Alarma', C.error)
+            : ('Normal', C.ok);
+
+    Widget dato(IconData icono, String valor, String etiqueta) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icono, size: 18, color: C.acento2),
+            const SizedBox(height: 8),
+            Text(valor, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.5, fontFeatures: [FontFeature.tabularFigures()])),
+            Text(etiqueta, style: const TextStyle(color: C.tenue, fontSize: 12)),
+          ]),
+        );
+
+    return Vidrio(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Text('Incubadora', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              PuntoEstado(color),
+              const SizedBox(width: 7),
+              Text(estado, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w500)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        Row(children: [
+          dato(Icons.thermostat_rounded, '${datos.temperatura.toStringAsFixed(1)} °C', 'Temperatura'),
+          dato(Icons.water_drop_outlined, '${datos.humedad.toStringAsFixed(1)} %', 'Humedad'),
+          dato(Icons.egg_outlined, '${datos.espaciosLibres}', 'Espacios libres'),
+        ]),
       ]),
     );
   }
