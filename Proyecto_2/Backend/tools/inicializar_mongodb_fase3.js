@@ -1,5 +1,4 @@
-// Preparación idempotente del esquema lógico SmartEgg (Fase 2 + Fase 3).
-// Ejecutar una vez por ambiente: mongosh <URI> tools/inicializar_mongodb_fase3.js
+// Colecciones e índices de SmartEgg. Uso: mongosh <URI> tools/inicializar_mongodb_fase3.js
 const dbSmartEgg = db.getSiblingDB("smartegg");
 
 const colecciones = [

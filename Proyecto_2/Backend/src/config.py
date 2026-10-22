@@ -96,6 +96,8 @@ class Config:
         "ENERGY_POWER_WATTS",
         {"calefaccion": 60.0, "ventilacion": 5.0, "rotacion": 3.0, "luz": 3.0},
     )
+    # Huecos sin datos más largos que esto no se integran como consumo.
+    ENERGY_MAX_GAP_S = _get_float("ENERGY_MAX_GAP_S", 300)
     # Compatibilidad con el nombre anterior mientras se actualizan los .env locales.
     ENERGY_LIMIT_KWH_PER_CYCLE = _get_float(
         "ENERGY_LIMIT_KWH_PER_CYCLE", _get_float("ENERGY_LIMIT_KWH", 0.0)

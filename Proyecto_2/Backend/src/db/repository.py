@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import PyMongoError
 
+from src.config import config
 from src.db.connection import ConexionMongo
 from src.logger import get_logger
 
@@ -23,6 +24,12 @@ def _con_tz(fecha):
     if isinstance(fecha, datetime) and fecha.tzinfo is None:
         return fecha.replace(tzinfo=timezone.utc)
     return fecha
+
+def _segundos_integrables(actual, previo):
+    """Tiempo a integrar entre dos estados. Un hueco mayor que ENERGY_MAX_GAP_S significa que no
+    hubo datos (nodo apagado o snapshot retenido viejo) y no se cuenta como tiempo encendido."""
+    segundos = max(0.0, (actual - previo).total_seconds())
+    return 0.0 if segundos > config.ENERGY_MAX_GAP_S else segundos
 
 
 COLECCIONES_FASE3 = {
@@ -104,7 +111,7 @@ class Database(ConexionMongo):
             kwh = dict(previo.get("kwh_por_actuador", {}))
             kwh_ciclo = dict(previo.get("kwh_ciclo_por_actuador", {}))
             if instante_previo is not None:
-                segundos = max(0.0, (timestamp - instante_previo).total_seconds())
+                segundos = _segundos_integrables(timestamp, instante_previo)
                 for nombre, encendido in estados_previos.items():
                     if encendido:
                         potencia = max(0.0, float(potencias_w.get(nombre, 0.0)))
@@ -176,7 +183,7 @@ class Database(ConexionMongo):
                     node_id, instante_previo,
                 )
             if instante_previo and timestamp >= instante_previo:
-                segundos = (timestamp - instante_previo).total_seconds()
+                segundos = _segundos_integrables(timestamp, instante_previo)
                 for nombre, encendido in previo.get("actuadores_encendidos", {}).items():
                     if encendido:
                         potencia = max(0.0, float(potencias_w.get(nombre, 0.0)))

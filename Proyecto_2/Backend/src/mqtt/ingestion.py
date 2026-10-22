@@ -103,8 +103,7 @@ class MqttIngestor:
                 return
             payload["temperatura"] = temperatura
             payload["humedad"] = humedad
-            # Una lectura retenida es el último estado conocido, no una nueva muestra
-            # histórica. Se evita duplicarla cada vez que el backend se reconecta.
+            # La retenida ya se guardó antes; no duplicarla al reconectar.
             if retenido:
                 db.guardar_evento_fase3("mqtt", {**payload, "tipo": "snapshot_retenido"})
             else:
@@ -141,14 +140,13 @@ class MqttIngestor:
             db.guardar_evento_fase3(
                 "sistema", {**payload, "tipo": "snapshot_retenido" if retenido else "comando"}
             )
-            # Un comando retenido representa una orden antigua, no una nueva acción.
+            # Retenido = orden vieja.
             if not retenido:
                 self._procesar_comando(node_id, payload)
         elif sufijo == "actuadores/cmd":
             db.guardar_evento_fase3("actuadores", {**payload, "tipo": "comando"})
         elif sufijo in {"sistema/estado", "energia/consumo", "alarmas/critica"}:
-            # Son topics publicados por este mismo servicio; ignorarlos evita duplicar
-            # persistencia y bucles de procesamiento al recibir el eco MQTT.
+            # Los publica el propio backend.
             return
         else:
             db.guardar_evento_fase3("mqtt", payload)
