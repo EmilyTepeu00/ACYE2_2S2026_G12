@@ -1,6 +1,6 @@
-// SmartEgg – panel interactivo (p5.js + MQTT sobre WebSocket)
+// Panel SmartEgg: p5.js + MQTT por WebSocket
 
-// ---- Configuración: editable aquí o por la URL
+// Configuración: editable aquí o por la URL
 // Ejemplo: index.html?url=wss://mi-servidor/mqtt&user=web&pass=clave&node=incubadora-01
 const Q = new URLSearchParams(location.search);
 const CFG = {
@@ -15,7 +15,7 @@ const base = `${CFG.prefix}/${CFG.node}/`;
 // Rangos ideales (los mismos de la incubadora)
 const RANGO = { t: { min: 30, max: 45, lo: 37, hi: 38 }, h: { min: 0, max: 100, lo: 50, hi: 65 } };
 
-// ---- Estado que se muestra
+// Estado que se muestra
 const S = {
   conn: false, t: null, h: null, cal: false, ven: false, rot: false,
   vis: null, ml: null, en: null,
@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
 const num  = v => { v = Number(v); return Number.isFinite(v) ? v : null; };
 const bool = v => v === true || v === 1 || ['1', 'on', 'true', 'ON'].includes(v);
 
-// ---- Mensajes que llegan del broker
+// Mensajes que llegan del broker
 function onMsg(topic, buf) {
   const raw = buf.toString();
   let p; try { p = JSON.parse(raw); } catch { p = raw; }
@@ -65,7 +65,7 @@ function onMsg(topic, buf) {
   render();
 }
 
-// ---- Conexión MQTT sobre WebSocket
+// Conexión MQTT sobre WebSocket
 const cli = mqtt.connect(CFG.url, {
   username: CFG.user || undefined,
   password: CFG.pass || undefined,
@@ -84,7 +84,7 @@ function pub(sufijo, obj) {
     { qos: 1 });
 }
 
-// ---- Controles: todo se envía por MQTT, nunca por API
+// Controles: todo se envía por MQTT, nunca por API
 document.querySelectorAll('[data-sys]').forEach(b =>
   b.onclick = () => pub('sistema/cmd', { accion: b.dataset.sys }));
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -93,7 +93,7 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
 });
 $('unlock').onclick = () => pub('sistema/cmd', { accion: 'desbloquear', autorizado: true, rol: 'admin' });
 
-// ---- Pintar las tarjetas HTML
+// Pintar las tarjetas HTML
 function medida(idValor, idMarca, v, r, unidad) {
   const el = $(idValor);
   el.textContent = v === null ? '—' : v.toFixed(1) + ' ' + unidad;
@@ -143,7 +143,7 @@ function bandas() {
 $('nodo').textContent = CFG.node;
 bandas(); render();
 
-// ---- Visualización p5.js (solo la incubadora; lo demás es HTML)
+// Visualización p5.js (solo la incubadora; lo demás es HTML)
 function setup() { createCanvas(10, 10).parent('cv'); fit(); textFont('Plus Jakarta Sans'); }
 function windowResized() { fit(); }
 function fit() { const w = $('cv').clientWidth; resizeCanvas(w, Math.min(440, Math.max(300, w * 0.8))); }

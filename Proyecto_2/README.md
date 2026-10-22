@@ -854,3 +854,17 @@ Documentos de apoyo que acompañan a este README dentro del repositorio:
 > Captura de pantalla del listado/grafo de commits del repositorio en GitHub.
 ![Captura 17](Docs/Images/Commits.png)
 ![Captura 23](Docs/Images/Commits2.png)
+---
+
+# Fase 3
+
+## Pipeline de Machine Learning: detección de anomalías
+
+Detalle completo, métricas y evidencias en [`ml/README.md`](ml/README.md); el notebook ejecutado está en [`ml/anomalias.ipynb`](ml/anomalias.ipynb).
+
+- **Dataset:** 27 537 lecturas históricas de la Fase 2 exportadas de MongoDB (temperatura, humedad y estado de los actuadores).
+- **Features:** temperatura, humedad, calefacción, ventilación, rotación y la derivada por segundo de temperatura y humedad, escaladas con `StandardScaler`.
+- **Algoritmo:** Local Outlier Factor (`novelty=True`), entrenado solo con lecturas normales. Se eligió frente a Isolation Forest porque detecta mejor las fallas que combinan sensores y actuadores.
+- **Métricas en prueba** (5 083 lecturas, 1 189 anomalías reales y simuladas): **F1 = 0.913**, precisión 0.849, recall 0.987, AUC-ROC 0.980. Isolation Forest logró F1 = 0.667.
+- **Umbral:** puntaje LOF ≥ 1.63, elegido en validación maximizando el F1, y 3 lecturas atípicas seguidas antes de alertar.
+- **Integración:** el servicio `ml` del compose escucha `smartegg/{id}/sensores/lectura` y publica `smartegg/{id}/ml/anomalia`. El backend lo guarda, emite `alarmas/critica` y Grafana dispara la alerta "Anomalía detectada por el modelo ML".
