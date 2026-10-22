@@ -6,17 +6,22 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2.0
     container_name: smartegg-mosquitto
+    entrypoint: ["/bin/sh", "/mosquitto/config/iniciar.sh"]
+    environment:
+      MQTT_USER: ${MQTT_USER:-smartegg}
+      MQTT_PASS: ${MQTT_PASS:?Defina MQTT_PASS en .env}
     restart: unless-stopped
     ports:
       - "${MQTT_PORT_HOST:-1883}:1883"     # MQTT nativo (backend, Grafana)
       - "${MQTT_WS_PORT_HOST:-9001}:9001"  # WebSocket (alarmas en el navegador)
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/iniciar.sh:/mosquitto/config/iniciar.sh:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
     networks: [smartegg_net]
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 1883 -t '$$SYS/#' -C 1 -W 3 || exit 1"]
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 1883 -u \"$$MQTT_USER\" -P \"$$MQTT_PASS\" -t '$$SYS/#' -C 1 -W 3 || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -53,6 +58,9 @@ services:
     env_file: [.env]
     environment:
       # Ganan sobre .env: dentro de la red los host son los nombres de servicio.
+      SERIAL_ENABLED: "false"
+      MQTT_USERNAME: ${MQTT_USER:-smartegg}
+      MQTT_PASSWORD: ${MQTT_PASS}
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017}
@@ -69,9 +77,33 @@ services:
         condition: service_healthy
     networks: [smartegg_net]
 
-    # Nodo fisico
-    devices:
-      - "${SERIAL_PORT}:${SERIAL_PORT}"
+  ml:
+    build: ../ml
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_USER: ${MQTT_USER:-smartegg}
+      MQTT_PASS: ${MQTT_PASS}
+      NODE_ID: ${NODE_ID:-incubadora-01}
+    depends_on: [mosquitto]
+    networks: [smartegg_net]
+
+  vision:
+    build: ../vision
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_USER: ${MQTT_USER:-smartegg}
+      MQTT_PASS: ${MQTT_PASS}
+      DEVICE_ID: ${NODE_ID:-incubadora-01}
+    volumes:
+      - ../vision/evidencias:/app/evidencias
+      # Montado para recalibrar el ROI (plataforma.sh roi) sin reconstruir la imagen.
+      - ../vision/models:/app/models:ro
+    depends_on: [mosquitto]
+    networks: [smartegg_net]
 
   # Grafana
   grafana:
@@ -81,6 +113,8 @@ services:
     ports:
       - "${GRAFANA_PORT_HOST:-3000}:3000"
     environment:
+      MQTT_USER: ${MQTT_USER:-smartegg}
+      MQTT_PASS: ${MQTT_PASS}
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       # Ninguno de los dos datasources viene con Grafana; se instalan al arrancar.

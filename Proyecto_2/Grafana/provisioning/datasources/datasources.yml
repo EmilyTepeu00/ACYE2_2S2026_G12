@@ -12,6 +12,9 @@ datasources:
     editable: true
     jsonData:
       uri: tcp://mosquitto:1883
+      username: $MQTT_USER
+    secureJsonData:
+      password: $MQTT_PASS
 
   # Historico
   - name: SmartEgg API
