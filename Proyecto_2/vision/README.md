@@ -9,10 +9,10 @@ Clasifica cada fotograma de la cámara en **huevo / objeto / vacio** para bloque
 - Suscribe: `smartegg/{id}/camara/frame` — payload: bytes JPEG crudos.
 - Publica: `smartegg/{id}/vision/resultado` — JSON:
 ```json
-{"clase":"objeto","confianza":0.97,"probabilidades":{"huevo":0.02,"objeto":0.97,"vacio":0.01},
+{"clase":"objeto_extrano","confianza":0.97,"probabilidades":{"huevo":0.02,"objeto_extrano":0.97,"vacio":0.01},
  "umbral":0.9,"objeto_detectado":true,"latencia_ms":18.4,"ts":"2026-10-21T15:00:00+00:00"}
 ```
-`objeto_detectado` = clase objeto con confianza ≥ umbral. El bloqueo (varios fotogramas seguidos) lo decide el backend.
+`objeto_detectado` = clase objeto_extrano con confianza ≥ umbral. El bloqueo (varios fotogramas seguidos) lo decide el backend.
 
 ## Condiciones detectadas
 | Clase | Qué es |

@@ -19,6 +19,8 @@ log = logging.getLogger("vision")
 MODEL_DIR = Path(os.getenv("MODEL_DIR", "models"))
 cfg = json.loads((MODEL_DIR / "config.json").read_text())
 LABELS = cfg["classes"]
+# Nombre del contrato MQTT (backend y web esperan "objeto_extrano"); en disco la clase se llama "objeto".
+PUBLICO = {"objeto": "objeto_extrano"}
 ROI = tuple(cfg["roi"])
 SIZE = cfg["size"]
 UMBRAL = float(os.getenv("UMBRAL", cfg["threshold"]))
@@ -74,9 +76,9 @@ def on_message(client, userdata, msg):
     clase, conf = LABELS[i], float(probs[i])
 
     resultado = {
-        "clase": clase,
+        "clase": PUBLICO.get(clase, clase),
         "confianza": round(conf, 4),
-        "probabilidades": {l: round(float(p), 4) for l, p in zip(LABELS, probs)},
+        "probabilidades": {PUBLICO.get(l, l): round(float(p), 4) for l, p in zip(LABELS, probs)},
         "umbral": UMBRAL,
         "objeto_detectado": clase == "objeto" and conf >= UMBRAL,
         "latencia_ms": round((time.time() - t0) * 1000, 1),

@@ -7,7 +7,7 @@ import paho.mqtt.client as mqtt
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--source", default="0")
-ap.add_argument("--id", default=os.getenv("DEVICE_ID", "incubadora01"))
+ap.add_argument("--id", default=os.getenv("DEVICE_ID", "incubadora-01"))
 ap.add_argument("--interval", type=float, default=1.5)
 ap.add_argument("--width", type=int, default=320)
 a = ap.parse_args()

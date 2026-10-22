@@ -154,7 +154,7 @@ def main():
             estado = {k: v.clone() for k, v in model.state_dict().items()}
     model.load_state_dict(estado)
 
-    # ---- evaluación en test ----
+    # Evaluación en test
     probs, y = predecir(model, dls["test"])
     pred = probs.argmax(1)
     conf = probs.max(1)
@@ -176,7 +176,7 @@ def main():
     fig.tight_layout()
     fig.savefig(out / "matriz_confusion.png", dpi=150)
 
-    # ---- tabla de umbrales: falsos bloqueos vs. objetos detectados ----
+    # Umbrales: falsos bloqueos vs. objetos detectados
     oi = CLASSES.index("objeto")
     tabla, recomendado = [], 0.9
     for t in np.arange(0.5, 0.96, 0.05):
@@ -204,7 +204,7 @@ def main():
     (out / "config.json").write_text(json.dumps({
         "classes": CLASSES, "roi": list(roi), "size": SIZE, "threshold": recomendado}, indent=2))
 
-    # ---- exportar a ONNX ----
+    # Exportar a ONNX
     model.eval().cpu()
     dummy = torch.randn(1, 3, SIZE, SIZE)
     kw = dict(input_names=["input"], output_names=["logits"],
