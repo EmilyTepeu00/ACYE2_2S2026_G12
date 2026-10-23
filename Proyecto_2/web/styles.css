@@ -66,6 +66,7 @@ body {
   grid-template-columns: 1.5fr 1fr;
   max-width: 1200px; margin: 0 auto;
 }
+.grid > * { min-width: 0; }   /* deja que el lienzo se achique con la tarjeta */
 .canvas-card { grid-row: span 3; }
 .controls { grid-column: 1 / -1; }
 

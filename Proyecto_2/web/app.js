@@ -144,52 +144,109 @@ $('nodo').textContent = CFG.node;
 bandas(); render();
 
 // Visualización p5.js (solo la incubadora; lo demás es HTML)
+// Vista superior de la bandeja. En cada volteo pasa al otro lado (centro ±45°) a la velocidad
+// del servo y se queda ahí, como TareaServo en IoT/main/actuators.cpp; con el bloqueo vuelve al centro.
+let giro = 0, lado = 1, rotAntes = false;
+const PASO_SERVO = Math.PI / 180 / 15;   // el servo avanza 1° cada 15 ms
+
 function setup() { createCanvas(10, 10).parent('cv'); fit(); textFont('Plus Jakarta Sans'); }
 function windowResized() { fit(); }
 function fit() { const w = $('cv').clientWidth; resizeCanvas(w, Math.min(440, Math.max(300, w * 0.8))); }
 
+// Relleno con degradado radial (para el volumen de huevos y cámara)
+function radial(x, y, r, paradas) {
+  const g = drawingContext.createRadialGradient(x, y, 0, x, y, r);
+  paradas.forEach(([p, c]) => g.addColorStop(p, c));
+  drawingContext.fillStyle = g;
+}
+
 function draw() {
   clear();
   const w = width, h = height;
-  const cx = w / 2, cy = h / 2 + 6, R = Math.min(w, h) * 0.3;
-  const t = S.t, caliente = t !== null && t > 38, fria = t !== null && t < 37;
+  const cx = w / 2, cy = h / 2 + 12, R = Math.min(w, h) * 0.32;
+  const t = S.t, caliente = t !== null && t > RANGO.t.hi, fria = t !== null && t < RANGO.t.lo;
+  const tono = caliente ? '255,107,107' : fria ? '94,200,255' : '61,220,151';
 
-  // Cámara: el color cambia con la temperatura
+  // Volteo
+  if (S.rot && !rotAntes) lado *= -1;
+  rotAntes = S.rot;
+  const objetivo = S.sys.bloqueado ? 0 : QUARTER_PI * lado;
+  giro += constrain(objetivo - giro, -PASO_SERVO * deltaTime, PASO_SERVO * deltaTime);
+
+  // Cámara: halo con el color de la temperatura; la calefacción lo hace latir en ámbar
   noStroke();
-  fill(caliente ? 'rgba(255,107,107,0.22)' : fria ? 'rgba(94,200,255,0.22)' : 'rgba(61,220,151,0.16)');
-  circle(cx, cy, R * 2.5);
-  if (S.cal) {   // resplandor de la fuente de calor
+  radial(cx, cy, R * 1.5, [[0, `rgba(${tono},0.28)`], [0.7, `rgba(${tono},0.10)`], [1, `rgba(${tono},0)`]]);
+  circle(cx, cy, R * 3);
+  if (S.cal) {
     const p = sin(frameCount * 0.08) * 0.5 + 0.5;
-    fill(245, 184, 74, 30 + p * 50); circle(cx, cy, R * 2.5 + p * 22);
+    noFill(); stroke(245, 184, 74, 60 + p * 120); strokeWeight(3 + p * 3);
+    circle(cx, cy, R * 2.55 + p * 10);
   }
 
-  // Huevos: giran ±45° mientras el volteo está activo
-  const giro = S.rot ? sin(frameCount * 0.02) * QUARTER_PI : 0;
+  // Escala del servo: −45°, 0°, +45° y aguja con la posición actual
+  noFill(); stroke(255, 255, 255, 40); strokeWeight(2);
+  arc(cx, cy, R * 2.7, R * 2.7, -HALF_PI - QUARTER_PI, -HALF_PI + QUARTER_PI);
+  textAlign(CENTER, CENTER); textSize(11); textStyle(NORMAL);
+  [-1, 0, 1].forEach(k => {
+    const a = -HALF_PI + k * QUARTER_PI;
+    stroke(255, 255, 255, 70); line(cx + cos(a) * R * 1.3, cy + sin(a) * R * 1.3, cx + cos(a) * R * 1.4, cy + sin(a) * R * 1.4);
+    noStroke(); fill(124, 132, 163);
+    text((k > 0 ? '+' : k < 0 ? '−' : '') + abs(k * 45) + '°', cx + cos(a) * R * 1.55, cy + sin(a) * R * 1.55);
+  });
+  const ag = -HALF_PI + giro;
+  noStroke(); fill(S.rot ? '#8aa2ff' : '#b4bad0');
+  push(); translate(cx + cos(ag) * R * 1.35, cy + sin(ag) * R * 1.35); rotate(ag + HALF_PI); triangle(-6, -7, 6, -7, 0, 4); pop();
+
+  // Bandeja (gira completa con el servo)
+  push();
+  translate(cx, cy);
+  rotate(giro);
+  fill(93, 106, 160);
+  for (let k = 0; k < 48; k++) {   // engrane del borde
+    push(); rotate(k * TWO_PI / 48); rect(-R * 0.035, -R * 1.18, R * 0.07, R * 0.1, 2); pop();
+  }
+  radial(-R * 0.3, -R * 0.3, R * 1.4, [[0, '#4a5585'], [1, '#2a3358']]);
+  stroke(255, 255, 255, 30); strokeWeight(1.5);
+  circle(0, 0, R * 2.3);
+
   const clase = S.vis && S.vis.clase;
   for (let i = 0; i < 6; i++) {
-    const a = i * TWO_PI / 6 + giro;
+    const a = i * TWO_PI / 6 - HALF_PI, x = cos(a) * R * 0.72, y = sin(a) * R * 0.72;
+    noStroke(); fill(20, 26, 50); circle(x, y, R * 0.5);   // hueco
     push();
-    translate(cx + cos(a) * R * 0.72, cy + sin(a) * R * 0.72);
+    translate(x, y);
     rotate(a + HALF_PI);
-    if (clase === 'objeto_extrano') { fill('#ff6b6b'); noStroke(); }
-    else if (clase === 'vacio')     { noFill(); stroke(124, 132, 163); strokeWeight(2); }
-    else                            { fill('#f6efe0'); noStroke(); }
-    ellipse(0, 0, R * 0.34, R * 0.44);
+    if (clase === 'vacio') {
+      noFill(); stroke(124, 132, 163); strokeWeight(2);
+      drawingContext.setLineDash([5, 5]); ellipse(0, 0, R * 0.34, R * 0.44); drawingContext.setLineDash([]);
+    } else {
+      fill(0, 0, 0, 60); ellipse(R * 0.03, R * 0.04, R * 0.34, R * 0.44);   // sombra
+      const [c1, c2] = clase === 'objeto_extrano' ? ['#ffb3b3', '#d94848'] : ['#fffaf0', '#e4d3b0'];
+      radial(-R * 0.06, -R * 0.09, R * 0.28, [[0, c1], [1, c2]]);
+      ellipse(0, 0, R * 0.34, R * 0.44);
+    }
     pop();
   }
-  noStroke(); fill(76, 107, 255, 90); circle(cx, cy, R * 0.3);
+  // Eje central con marca de orientación
+  noStroke(); radial(0, 0, R * 0.16, [[0, '#8aa2ff'], [1, '#3a55e6']]); circle(0, 0, R * 0.28);
+  stroke(255); strokeWeight(2); line(0, -R * 0.05, 0, -R * 0.12);
+  pop();
 
-  // Ventilador: aspas giratorias cuando está encendido
+  // Ventilador: carcasa y aspas que giran cuando está encendido
   push();
-  translate(cx + R * 1.05, cy - R * 1.05);
+  const fx = cx + R * 1.3, fy = cy + R * 1.0, fr = Math.max(18, R * 0.2);
+  translate(fx, fy);
+  noFill(); stroke(S.ven ? 'rgba(61,220,151,0.5)' : 'rgba(124,132,163,0.4)'); strokeWeight(2);
+  circle(0, 0, fr * 2.3);
   rotate(S.ven ? frameCount * 0.3 : 0);
-  stroke(S.ven ? '#3ddc97' : '#7c84a3'); strokeWeight(5);
-  for (let k = 0; k < 3; k++) { rotate(TWO_PI / 3); line(0, 0, 0, 20); }
+  noStroke(); fill(S.ven ? '#3ddc97' : '#7c84a3');
+  for (let k = 0; k < 3; k++) { rotate(TWO_PI / 3); ellipse(0, -fr * 0.55, fr * 0.45, fr * 1.05); }
+  fill(18, 25, 51); circle(0, 0, fr * 0.35);
   pop();
 
   // Bloqueo: la escena parpadea en rojo
   if (S.sys.bloqueado) {
-    noStroke(); fill(255, 107, 107, 40 + abs(sin(frameCount * 0.1)) * 70); rect(0, 0, w, h);
+    noStroke(); fill(255, 107, 107, 40 + abs(sin(frameCount * 0.1)) * 70); rect(0, 0, w, h, 18);
     fill(255); textAlign(CENTER, CENTER); textStyle(BOLD); textSize(Math.max(22, w * 0.06));
     text('SISTEMA BLOQUEADO', w / 2, h / 2);
   }
