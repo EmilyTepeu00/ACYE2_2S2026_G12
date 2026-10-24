@@ -19,13 +19,13 @@ Este manual explica cómo usar las dos interfaces de monitoreo de SmartEgg: el *
 
 ### 2.1 Cómo abrirla
 
-- En la nube: `[URL_DEL_BUCKET]`
+- En la nube: `http://acye2-frontend.s3-website.us-east-2.amazonaws.com`
 - En local: abrir el archivo `web/index.html` en el navegador.
 
-Si el broker tiene usuario y contraseña, se pueden pasar en la dirección:
+El broker exige usuario y contraseña; se pasan en la dirección:
 
 ```
-index.html?url=wss://[SERVIDOR]/mqtt&user=[USUARIO]&pass=[CLAVE]&node=incubadora-01
+http://acye2-frontend.s3-website.us-east-2.amazonaws.com/?url=ws://18.221.230.97:9001&user=smartegg&pass=<contraseña>&node=incubadora-01
 ```
 
 **Página completa con el sistema en estado normal:**
@@ -54,7 +54,7 @@ Todos los botones envían su orden por MQTT. La página **no cambia nada por sí
 | **Detener ciclo** | Pide detener el ciclo | La etiqueta cambia a "Ciclo detenido" |
 | **Calefacción** | Enciende o apaga la fuente de calor | El botón se pone verde y aparece el resplandor |
 | **Ventilación** | Enciende o apaga el ventilador | El botón se pone verde y las aspas giran |
-| **Volteo** | Enciende o apaga el volteo de huevos | El botón se pone verde y los huevos giran |
+| **Volteo** | Enciende o apaga el volteo en modo simulación. Con el Arduino real el volteo es automático cada 2 minutos y esta orden no se ejecuta | En simulación, el botón se pone verde y la bandeja se inclina |
 
 Si pulsas un botón y no pasa nada, revisa que la insignia diga "Conectado al broker" y que el dispositivo físico esté encendido.
 
@@ -77,9 +77,9 @@ Para volver a la normalidad, un **administrador** debe pulsar **"Desbloquear (ad
 
 ### 3.1 Cómo entrar
 
-- En la nube: `[URL_DE_GRAFANA]`
+- En la nube: `http://18.221.230.97:3000/grafana/`
 - En local: `http://localhost:8080/grafana/`
-- Usuario: `[USUARIO_GRAFANA]`, contraseña: `[CLAVE_GRAFANA]`
+- Usuario `admin` y la contraseña definida al instalar la EC2 (`GRAFANA_ADMIN_PASSWORD` en `infra/.env`).
 
 En el menú izquierdo, entra a **Dashboards → SmartEgg → SmartEgg - Fase 3**.
 
@@ -127,7 +127,7 @@ Las alertas se revisan en Grafana, en **Alerting → Alert rules**, dentro de la
 |---|---|---|
 | **Sistema bloqueado por visión** | El sistema pasa a BLOQUEADO | Revisar qué hay dentro de la incubadora, retirar el objeto y desbloquear desde la página |
 | **Anomalía detectada por el modelo ML** | El último resultado del modelo es anómalo | Revisar temperatura, humedad y actuadores; si el valor se normaliza, la alerta se apaga sola |
-| **Consumo del ciclo sobre el umbral** | La energía del ciclo supera `[UMBRAL_KWH]` kWh | Revisar qué actuadores están encendidos y por cuánto tiempo |
+| **Consumo del ciclo sobre el umbral** | La energía del ciclo supera 0.01 kWh | Revisar qué actuadores están encendidos y por cuánto tiempo |
 
 Una alerta en estado **Firing** (rojo) está activa; en estado **Normal** (verde) todo está dentro de lo esperado.
 
