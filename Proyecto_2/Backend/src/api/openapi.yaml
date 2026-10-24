@@ -4,7 +4,7 @@ info:
   title: SmartEgg API
   version: "2.0.0"
   description: |
-    API REST de la plataforma IoT SmartEgg (Proyecto 1).
+    API REST de la plataforma IoT SmartEgg (Proyecto 2, Fase 3).
 
     Este documento define la interfaz que consume el frontend. Es la referencia
     unica de rutas, cuerpos, respuestas y codigos de estado.
@@ -35,6 +35,8 @@ info:
     que Grafana y las visualizaciones (p5.js / Chart.js) consuman datos reales.
 
 servers:
+  - url: /
+    description: El mismo servidor que muestra esta documentación (local, EC2 o Caddy)
   - url: http://localhost:5000
     description: Backend en la maquina local
   - url: http://backend:5000
