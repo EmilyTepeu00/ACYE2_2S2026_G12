@@ -14,14 +14,16 @@
 #   ./plataforma.sh verificar [IP]    comprueba que todo responda (local, o la EC2 si se da la IP)
 #   ./plataforma.sh estado            qué contenedores están corriendo
 #   ./plataforma.sh logs [servicio]   últimos logs (ej. backend, vision, ml)
-#   ./plataforma.sh abajo             apaga todo; el historial (volúmenes) se conserva
+#   ./plataforma.sh nube              como todo, pero contra la EC2 (NUBE_IP de .env), sin Docker local:
+#                                     puente, cámara, MQTTX, Compass (túnel SSH a Mongo) y páginas
+#   ./plataforma.sh abajo             apaga todo (y cierra lo que abrió nube); el historial se conserva
 #
 # En la EC2 se corre con sudo: sudo ./plataforma.sh arriba
 
 set -u
 cd "$(dirname "$0")" || exit 1
 
-uso() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
+uso() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # Lee una variable de .env sin ejecutarlo (instalar_vm.sh guarda los valores entre comillas simples).
 val() {
@@ -34,11 +36,24 @@ val() {
 # CAMARA puede ser índice (2) o ruta estable (/dev/v4l/by-id/...): el índice cambia entre arranques.
 camara() {
   local c; c=$(val CAMARA 0)
-  case $c in /*) c=$(readlink -f "$c"); c=${c#/dev/video} ;; esac
+  case $c in /*)
+    [ -e "$c" ] || { echo "La cámara no está conectada: $c (CAMARA de .env)" >&2; return 1; }
+    c=$(readlink -f "$c"); c=${c#/dev/video} ;;
+  esac
   printf '%s' "$c"
 }
 
 WEB_PID=.web.pid
+NUBE=.nube   # existe mientras corre el modo nube; abajo lo usa para cerrar MQTTX y Compass
+MARCA=smartegg-nube   # va en el comando de las terminales de nube para que abajo las encuentre
+
+# Página p5.js servida en local; en la nube también va en el bucket S3 (nube/subir_web_s3.sh).
+web() {
+  if [ ! -f "$WEB_PID" ] || ! kill -0 "$(cat "$WEB_PID")" 2>/dev/null; then
+    python3 -m http.server 8765 --directory ../web >/dev/null 2>&1 &
+    echo $! > "$WEB_PID"
+  fi
+}
 
 [ -f .env ] || { echo "Falta infra/.env: cp .env.example .env y defina MQTT_PASS"; exit 1; }
 
@@ -64,11 +79,7 @@ case "${1:-}" in
     echo
     docker compose ps
 
-    # Página p5.js servida en local; en la nube va en el bucket S3 (nube/subir_web_s3.sh).
-    if [ ! -f "$WEB_PID" ] || ! kill -0 "$(cat "$WEB_PID")" 2>/dev/null; then
-      python3 -m http.server 8765 --directory ../web >/dev/null 2>&1 &
-      echo $! > "$WEB_PID"
-    fi
+    web
     usuario=$(val MQTT_USER smartegg)
     echo
     echo "  Página:  http://localhost:8765/?url=ws://localhost:$(val MQTT_WS_PORT_HOST 9001)&user=$usuario&pass=$(val MQTT_PASS)&node=$(val NODE_ID incubadora-01)"
@@ -83,7 +94,14 @@ case "${1:-}" in
       echo "Ya hay un puente corriendo (PID $pid). Ciérrelo antes (Ctrl+C en su terminal o kill $pid)."
       exit 1
     fi
-    [ $# -eq 0 ] && set -- --serial-port "$(val PUENTE_SERIAL /dev/ttyACM0)" --camera "$(camara)"
+    if [ $# -eq 0 ]; then
+      cam=$(camara) || exit 1
+      set -- --serial-port "$(val PUENTE_SERIAL /dev/ttyACM0)" --camera "$cam"
+    fi
+    # Con el modo nube activo, el puente va a la EC2 aunque se relance a mano.
+    if [ -z "${MQTT_HOST:-}" ] && [ -f "$NUBE" ]; then
+      export MQTT_HOST="$(val NUBE_IP)" MQTT_PASS="$(val NUBE_MQTT_PASS "$(val MQTT_PASS)")"
+    fi
     py=$(realpath ../gateway)/.venv/bin/python
     [ -x "$py" ] || py=python3
     # Por variables de entorno (bridge.py las lee) para que la clave no aparezca en `ps`.
@@ -118,16 +136,53 @@ case "${1:-}" in
     fi
     ;;
 
+  nube)
+    ip=$(val NUBE_IP)
+    [ -n "$ip" ] || { echo "Falta NUBE_IP en .env (IP pública de la EC2)"; exit 1; }
+    if ! timeout 5 bash -c "</dev/tcp/$ip/1883" 2>/dev/null; then
+      echo "La EC2 $ip no responde en 1883: ¿instancia apagada, IP cambiada o grupo de seguridad sin aplicar?"
+      exit 1
+    fi
+    # gnome-terminal pasa este entorno a las terminales nuevas: así la clave no queda en `ps`.
+    export MQTT_HOST=$ip MQTT_PORT=1883 MQTT_USER="$(val MQTT_USER smartegg)"
+    export MQTT_PASS="$(val NUBE_MQTT_PASS "$(val MQTT_PASS)")" NODE_ID="$(val NODE_ID incubadora-01)"
+    touch "$NUBE"
+
+    gnome-terminal --title="SmartEgg puente (nube)" -- bash -c ": $MARCA; '$PWD/plataforma.sh' puente; echo; echo 'Puente detenido.'; read -rp 'Enter para cerrar'"
+    gnome-terminal --title="SmartEgg cámara (nube)" -- bash -c ": $MARCA; '$PWD/plataforma.sh' camara; read -rp 'Enter para cerrar'"
+
+    # Mongo (27017) está cerrado en el grupo de seguridad: se entra por un túnel SSH a 27018 local.
+    llave=$(val NUBE_SSH_KEY)
+    if ssh ${llave:+-i "$llave"} -o BatchMode=yes -o ConnectTimeout=8 -o ExitOnForwardFailure=yes \
+         -fN -L 27018:localhost:27017 "ubuntu@$ip" 2>/dev/null; then
+      mongodb-compass mongodb://localhost:27018/smartegg >/dev/null 2>&1 &
+    else
+      echo "  AVISO: sin SSH a ubuntu@$ip no se abre Mongo (falta NUBE_SSH_KEY o su IP en el puerto 22)."
+    fi
+    flatpak run com.emqx.MQTTX >/dev/null 2>&1 &
+    echo "  MQTTX: host $ip, puerto 1883, usuario $MQTT_USER, topic smartegg/$NODE_ID/#"
+
+    web
+    for url in \
+      "$(val NUBE_FRONTEND "http://$ip:5000/api/docs/")" \
+      "http://$ip:3000/grafana/d/smartegg-fase3" \
+      "http://localhost:8765/?url=ws://$ip:9001&user=$MQTT_USER&pass=$MQTT_PASS&node=$NODE_ID"; do
+      xdg-open "$url" >/dev/null 2>&1
+    done
+    echo "  Todo apunta a $ip. Para cerrarlo: ./plataforma.sh abajo"
+    ;;
+
   camara)
     py=$(realpath ../vision)/.venv/bin/python
     [ -x "$py" ] || py=python3
     export MQTT_HOST="${MQTT_HOST:-localhost}" MQTT_PORT="${MQTT_PORT:-$(val MQTT_PORT_HOST 1883)}"
-    export MQTT_USER="$(val MQTT_USER smartegg)" MQTT_PASS="$(val MQTT_PASS)" NODE_ID="$(val NODE_ID incubadora-01)"
+    export MQTT_USER="${MQTT_USER:-$(val MQTT_USER smartegg)}" MQTT_PASS="${MQTT_PASS:-$(val MQTT_PASS)}"
+    export NODE_ID="${NODE_ID:-$(val NODE_ID incubadora-01)}"
     cd ../vision && exec "$py" ver_camara.py
     ;;
 
   roi)
-    cam=$(camara)  # leer .env antes del cd a ../vision
+    cam=$(camara) || exit 1  # leer .env antes del cd a ../vision
     if fuser "/dev/video$cam" >/dev/null 2>&1; then
       echo "La cámara está ocupada: cierre el puente (Ctrl+C en su terminal) y vuelva a correr esto."; exit 1
     fi
@@ -157,6 +212,15 @@ json.dump(c, open(p, 'w'), indent=2); print('ROI nuevo:', c['roi'])"
     if [ -f "$WEB_PID" ]; then
       kill "$(cat "$WEB_PID")" 2>/dev/null
       rm -f "$WEB_PID"
+    fi
+    if [ -f "$NUBE" ]; then
+      # Cerrar la terminal también corta el puente y la cámara (SIGHUP).
+      pkill -f "$MARCA"
+      pkill -f '27018:localhost:27017'   # túnel SSH a Mongo
+      pkill -f mongodb-compass
+      flatpak kill com.emqx.MQTTX 2>/dev/null
+      rm -f "$NUBE"
+      echo "Modo nube cerrado (la EC2 sigue corriendo)."
     fi
     # Sin -v: los volúmenes (Mongo, Grafana, broker) NO se borran.
     docker compose down
