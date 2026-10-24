@@ -21,10 +21,11 @@ abrir() {  # puerto origen; ignora la regla si ya existe
 abrir 22 "$mi_ip"        # SSH solo desde esta PC
 abrir 1883 0.0.0.0/0     # MQTT (puente del Arduino); exige usuario y contraseña
 abrir 9001 0.0.0.0/0     # MQTT WebSocket (página del bucket)
-abrir 8080 0.0.0.0/0     # Grafana en /grafana/ (Caddy)
+abrir 3000 0.0.0.0/0     # Grafana en /grafana/
+abrir 5000 0.0.0.0/0     # API de consulta y Swagger
 
 # Agrega el grupo a la instancia sin quitarle los que ya tenga.
 actuales=$(aws ec2 describe-instances --instance-ids "$instancia" \
            --query 'Reservations[0].Instances[0].SecurityGroups[].GroupId' --output text)
 aws ec2 modify-instance-attribute --instance-id "$instancia" --groups $(echo "$actuales $sg" | tr ' \t' '\n\n' | sort -u)
-echo "Grupo $sg aplicado a $instancia. MongoDB (27017), backend (5000) y 3000 quedan cerrados."
+echo "Grupo $sg aplicado a $instancia. MongoDB (27017) queda cerrado."

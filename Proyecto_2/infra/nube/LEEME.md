@@ -20,7 +20,7 @@ bash AYC2_G12/Proyecto_2/infra/nube/instalar_vm.sh
 
 Solo pregunta contraseña MQTT, contraseña Grafana e IP pública. Guarda `.env` privado; al repetir conserva sus valores y actualiza con `git pull --ff-only`. Si ya clonó, omita `git clone`. `REPO_URL` y `REPO_DIR` permiten otra copia. No borra volúmenes. Las cuentas heredadas y JWT reciben claves aleatorias en `.env`.
 
-Abra `http://IP_PUBLICA:8080/grafana/`: los dashboards se ven sin iniciar sesión; para editar, usuario `admin` y la contraseña que eligió. Para revisar:
+Abra `http://IP_PUBLICA:3000/grafana/` con el usuario `admin` y la contraseña que eligió. Para revisar:
 
 ```bash
 cd ~/AYC2_G12/Proyecto_2/infra
