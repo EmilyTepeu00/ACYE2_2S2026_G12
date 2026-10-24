@@ -14,8 +14,8 @@ Registro del trabajo de la Fase 3, del 14 al 23 de octubre de 2026. Cada entrada
 | Diego Fernando Curtidor Sagui | Backend: ingesta MQTT, política de bloqueo, consumo eléctrico, colecciones de MongoDB | `Backend/` |
 | Emily Maritza Tepeu Guacamaya | Dashboards: página p5.js, dashboard y alertas de Grafana de la Fase 3, manual de dashboards | `web/`, `Grafana/`, `Docs/` |
 | Jennifer Michelle Rosales Juárez | Visión: primera versión del módulo (captura, preprocesamiento, servicio MQTT) | `vision/` |
-| Juan Manuel Ordóñez Sandoval | ML, puente serial/cámara, dataset y modelo de visión, infraestructura y nube, documentación | `ml/`, `gateway/`, `vision/`, `infra/` |
-| Jhonatan José Acalón Ajanel | _por completar_ | |
+| Juan Manuel Ordóñez Sandoval | ML, puente serial/cámara, dataset y modelo de visión, compose y scripts de despliegue, documentación | `ml/`, `gateway/`, `vision/`, `infra/` |
+| Jhonatan José Acalón Ajanel | Nube: instancia EC2, grupo de seguridad, despliegue del stack y bucket S3 de la página | AWS (EC2, S3) |
 
 ---
 
@@ -90,7 +90,7 @@ Registro del trabajo de la Fase 3, del 14 al 23 de octubre de 2026. Cada entrada
   - **Firmware:** buzzer con `tone()` a 2 kHz.
   - **Backend:** corrección del cálculo de consumo.
   - **Infraestructura:** autenticación en Mosquitto, servicios `ml` y `vision` en el compose, `plataforma.sh` y `probar_bloqueo.sh`.
-  - **Nube:** scripts `instalar_vm.sh`, `crear_puertos_aws.sh` y `subir_web_s3.sh`; despliegue en la EC2 y publicación de la página en S3.
+  - **Nube:** scripts `instalar_vm.sh`, `crear_puertos_aws.sh` y `subir_web_s3.sh`.
 - **Decisiones:**
   - El backend deja de leer el serial (`SERIAL_ENABLED=false`): en la nube el Arduino no está conectado a la EC2. El puente corre en la PC y habla directo con el broker de la nube.
   - Los fotogramas viajan por MQTT como JPEG de 320 px calidad 70 cada 1.5 s: es suficiente para clasificar y no satura el enlace.
@@ -108,6 +108,15 @@ Registro del trabajo de la Fase 3, del 14 al 23 de octubre de 2026. Cada entrada
   - El Arduino IDE y el puente no pueden usar el puerto serial a la vez. Se documentó cerrar el puente antes de subir firmware.
   - El modelo usa la clase `objeto` y el contrato MQTT dice `objeto_extrano`. El servicio de visión hace el mapeo al publicar.
 - **Evidencia:** `03986ca`, `4b79a6b`, `0530950`, `0b4cc79`, `c06ec4f`, `adbc84e`, `189b789`, `79a866d`, `477a141`, `1186943`, `b2a011b`.
+
+### 22–23/10/2026 — Despliegue en AWS
+
+- **Integrante:** Jhonatan.
+- **Actividad:** creación de la instancia EC2 (Ubuntu, región us-east-2) y de su grupo de seguridad, instalación de Docker y despliegue del stack con `instalar_vm.sh` (Mosquitto, MongoDB, backend, ml, vision y Grafana). Creación del bucket S3 `acye2-frontend` con hosting estático y publicación de la página p5.js con `subir_web_s3.sh`, apuntando al broker de la EC2 por WebSocket.
+- **Decisiones:**
+  - Grupo de seguridad con 22 para administración, 1883 y 9001 para el broker, 3000 para Grafana y 5000 para la API de consulta y Swagger. MongoDB (27017) queda cerrado y se revisa por túnel SSH.
+  - La base de datos va en un contenedor de la misma EC2 con volumen persistente, en lugar de RDS: no tiene costo extra y el histórico de la Fase 2 ya estaba en MongoDB.
+- **Resultado:** el puente de la PC publica y recibe por el broker de la nube (`18.221.230.97:1883`) y la página del bucket se conecta por `ws://18.221.230.97:9001`.
 
 ### 23/10/2026 — Ajustes finales y documentación
 
