@@ -21,6 +21,7 @@
 | Notebook de ML | [`ml/anomalias.ipynb`](ml/anomalias.ipynb) (detalle en [`ml/README.md`](ml/README.md)) |
 | Módulo de visión | [`vision/`](vision/) (detalle en [`vision/README.md`](vision/README.md)) |
 | Bitácora de desarrollo | [`Docs/bitacora-desarrollo.md`](Docs/bitacora-desarrollo.md) |
+| Video de presentación | [ver video](ENLACE_DEL_VIDEO) |
 | Infraestructura en la nube | [`infra/`](infra/) y [`infra/nube/LEEME.md`](infra/nube/LEEME.md) |
 | Dashboards de Grafana exportados | [`Grafana/provisioning/dashboards/`](Grafana/provisioning/dashboards/) |
 | Documento técnico de la Fase 2 (base heredada) | [`Docs/documento-tecnico-fase2.md`](Docs/documento-tecnico-fase2.md) |
@@ -358,7 +359,7 @@ El valor está en que el sistema no se limita a avisar: detiene el proceso físi
 
 ### 8.3. Video de presentación
 
-**Enlace al video (≥ 5 min):** _pendiente de agregar_
+**Video de presentación (≥ 5 min):** [ver video](ENLACE_DEL_VIDEO)
 
 El video recorre la arquitectura, el modelo de ML, la visión IA, la nube, los dashboards y el bloqueo inteligente en vivo.
 
