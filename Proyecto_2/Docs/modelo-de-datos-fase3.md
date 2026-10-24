@@ -109,7 +109,7 @@ erDiagram
 | `energia_consumo` | Snapshots publicados al cambiar el estado de actuadores y al iniciar el ciclo. Incluye watts, energía histórica y energía del ciclo. No se suman snapshots entre sí. |
 | `mqtt_eventos` | Topics auxiliares, como `status`, y snapshots retenidos de sensores. Los fotogramas JPEG no se almacenan. |
 
-Las colecciones de eventos conservan el payload de origen para tolerar campos adicionales de los integrantes 1, 2 y 3. El backend añade o normaliza `node_id`, `timestamp`, `topic` y `retenido` según corresponda.
+Las colecciones de eventos conservan el payload de origen para tolerar campos adicionales del puente, del servicio de ML y del de visión. El backend añade o normaliza `node_id`, `timestamp`, `topic` y `retenido` según corresponda.
 
 ## Colecciones de estado vigente
 
@@ -137,9 +137,9 @@ kWh = potencia_W × segundos_encendido / 3 600 000
 
 El acumulado histórico continúa entre ciclos. Al recibir `sistema/cmd` con `accion: iniciar`, se cierra primero el intervalo histórico previo y se reinician únicamente los contadores del nuevo ciclo. `ENERGY_LIMIT_KWH_PER_CYCLE` activa una alarma una sola vez al alcanzar el límite del ciclo. Los estados con marcas de tiempo anteriores al último estado persistido se descartan para impedir que el contador retroceda.
 
-Los valores del `.env.example` —calefacción 60 W, ventilación 5 W, rotación 3 W y luz 3 W— son **supuestos iniciales**, no mediciones del prototipo. El integrante 1 debe entregar datos de placa o mediciones; luego se reemplaza cada valor y se registra aquí el dato, la fuente y el método de medición. El límite de `1.0 kWh` también es provisional y debe acordarse según la duración y el consumo esperado del ciclo.
+Las potencias configuradas son los valores nominales de cada componente: calefacción 60 W (placa del foco), ventilación ≈ 5 W (12 V × 0.42 A) y rotación 3 W (servo a 5 V × 0.6 A, pico con carga). `luz` (3 W) queda configurada, pero el puente no reporta ese estado y no se integra. El límite por ciclo es de 0.01 kWh para la demostración. La justificación está en la sección 11 del [README](../README.md#11-gestión-inteligente-del-consumo-eléctrico).
 
-Ejemplo didáctico, no medición: si la calefacción se configura en 60 W y permanece encendida 10 minutos, aporta `60 × 600 / 3 600 000 = 0.01 kWh`. La estimación supone que el estado anterior permaneció sin cambios hasta el siguiente mensaje MQTT.
+Ejemplo: si la calefacción (60 W) permanece encendida 10 minutos, aporta `60 × 600 / 3 600 000 = 0.01 kWh`. La estimación supone que el estado anterior permaneció sin cambios hasta el siguiente mensaje MQTT.
 
 ## Preparar y consultar la base
 

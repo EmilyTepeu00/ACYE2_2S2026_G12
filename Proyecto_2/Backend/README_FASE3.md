@@ -34,7 +34,7 @@ Ejemplo de desbloqueo aceptado:
 }
 ```
 
-El rol debe estar en `SYSTEM_UNLOCK_ROLES`. El mensaje JSON por sí solo no prueba la identidad del emisor: la configuración actual de Mosquitto permite acceso anónimo, por lo que Integrante 4 debe exigir autenticación y limitar con ACL quién publica en `sistema/cmd` antes de exponer el broker. No usar este estado como una frontera de seguridad mientras siga habilitado el acceso anónimo.
+El rol debe estar en `SYSTEM_UNLOCK_ROLES`. El mensaje JSON por sí solo no prueba la identidad del emisor; la protección está en el broker, que exige usuario y contraseña (`allow_anonymous false` en `infra/mosquitto/mosquitto.conf`), así que solo publica en `sistema/cmd` quien tiene las credenciales.
 
 ## Política de bloqueo
 
@@ -52,7 +52,7 @@ kWh = potencia_W × segundos_encendido / 3 600 000
 
 El acumulado histórico se guarda por actuador y para el nodo, incluso después de reiniciar el backend. Al recibir `sistema/cmd` con `accion: iniciar`, el contador del ciclo se reinicia sin borrar ese historial. `ENERGY_LIMIT_KWH_PER_CYCLE` (si es mayor que cero) compara el acumulado del ciclo y publica una sola alarma por ciclo al alcanzar el límite. La potencia actual es la suma de los watts configurados para los actuadores encendidos.
 
-`ENERGY_POWER_WATTS` son valores provisionales, no mediciones del prototipo. Integrante 1 debe reemplazarlos por lecturas de placa o mediciones de consumo y documentar la fuente. `ENERGY_LIMIT_KWH_PER_CYCLE` también es provisional y debe acordarse con el equipo antes de evaluar la alerta. Si los estados MQTT llegan espaciados, la estimación asume que el estado anterior se mantuvo durante todo el intervalo. Los estados con una marca de tiempo anterior al último estado procesado se descartan para no retroceder el contador.
+`ENERGY_POWER_WATTS` usa los valores nominales de cada componente: foco de 60 W (placa), ventilador de 12 V × 0.42 A ≈ 5 W y servo de 5 V × 0.6 A = 3 W (pico con carga). La justificación completa está en la sección 11 del README de `Proyecto_2`. `ENERGY_LIMIT_KWH_PER_CYCLE` está en 0.01 kWh para la demostración (unos 10 minutos de foco encendido). Si los estados MQTT llegan espaciados, la estimación asume que el estado anterior se mantuvo durante todo el intervalo. Los estados con una marca de tiempo anterior al último estado procesado se descartan para no retroceder el contador.
 
 ## Consultas MongoDB para revisión
 
