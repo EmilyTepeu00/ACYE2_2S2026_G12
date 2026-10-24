@@ -158,7 +158,7 @@ groups:
           severidad: advertencia
           modulo: energia
         annotations:
-          summary: "La energía acumulada del ciclo superó el umbral (0.2 kWh). Ajustar al límite que defina el grupo."
+          summary: "La energía acumulada del ciclo superó el límite (0.01 kWh, igual a ENERGY_LIMIT_KWH_PER_CYCLE)."
         data:
           - refId: A
             relativeTimeRange:
@@ -204,7 +204,7 @@ groups:
                 - evaluator:
                     type: gt
                     params:
-                      - 0.2
+                      - 0.01
                   operator:
                     type: and
                   query:
